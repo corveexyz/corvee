@@ -355,9 +355,19 @@ pre.wbody { font: 400 13.5px/1.7 var(--mono); white-space: pre-wrap; color: var(
 .live { display: inline-flex; align-items: center; gap: 8px; font: 400 12px/1.4 var(--mono); color: var(--dim); }
 .live b { color: var(--fg); font-weight: 400; }
 .live .dot { width: 7px; height: 7px; border-radius: 50%; background: #4f9a00; box-shadow: 0 0 0 3px rgba(79, 154, 0, .15); }
-.athens .plate { position: absolute; z-index: 1; left: 50%; bottom: 0; height: min(calc(100vw / 2.3337), calc(100svh - 330px)); aspect-ratio: 2560 / 1097; transform: translateX(-50%); transform-origin: 52.4% 52%; will-change: transform;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(180deg, transparent, #000 5%); -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(180deg, transparent, #000 5%); mask-composite: intersect; }
+/* the fresco covers the whole first screen (its own aspect, centred); .intro carries the load-in, .plate the scroll */
+.athens .intro { position: absolute; inset: 0; z-index: 1; transform-origin: 50% 55%; will-change: transform, opacity; }
+.athens .plate { --pw: max(100vw, calc(100svh * 2.3337)); position: absolute; width: var(--pw); aspect-ratio: 2560 / 1097; left: calc((100vw - var(--pw)) / 2); top: calc((100svh - var(--pw) / 2.3337) / 2); transform-origin: 52.4% 52%; will-change: transform; }
+/* narrative on paper labels pinned to the edges */
+.tag-card { position: absolute; z-index: 3; background: var(--sheet); border: 1px solid var(--ink); border-radius: 2px; box-shadow: 4px 4px 0 rgba(23, 19, 14, .22); padding: 16px 18px; display: grid; gap: 12px; justify-items: start; }
+.tag-card::before { content: ""; position: absolute; top: -9px; left: 50%; width: 64px; height: 16px; transform: translateX(-50%) rotate(-3deg); background: rgba(241, 236, 225, .78); border: 1px solid rgba(23, 19, 14, .12); }
+.tag-card.tl { top: 92px; left: max(24px, calc((100vw - 1240px) / 2)); rotate: -1deg; padding: 18px 24px 22px; }
+.tag-card.tl h1 { font-size: clamp(2.6rem, 4.8vw, 4.6rem); line-height: .92; letter-spacing: -.05em; }
+.tag-card.tr { top: 104px; right: max(24px, calc((100vw - 1240px) / 2)); rotate: 1.2deg; gap: 4px; }
+.tag-card.bl { bottom: 30px; left: max(24px, calc((100vw - 1240px) / 2)); width: min(440px, calc(100vw - 48px)); rotate: .6deg; }
+.tag-card.bl .lede { margin: 0; font-size: 15.5px; color: var(--dim); }
+.tag-card.br { bottom: 34px; right: max(24px, calc((100vw - 1240px) / 2)); width: 270px; rotate: -.8deg; padding: 12px 14px; box-shadow: 3px 3px 0 rgba(23, 19, 14, .18); }
+.tag-card.br::before { display: none; }
 .athens .l { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 52.4% 52%; will-change: transform, opacity; }
 .athens .hands { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; opacity: 0; will-change: transform, opacity; }
 .athens .handoff { position: absolute; z-index: 4; left: max(24px, calc((100vw - 1240px) / 2)); bottom: 44px; width: min(440px, 100% - 48px); background: var(--sheet); border: 1px solid var(--ink); border-radius: 2px; box-shadow: 5px 5px 0 rgba(23, 19, 14, .25); opacity: 0; }
@@ -472,8 +482,11 @@ body.paper .finale .links a { color: rgba(245, 241, 232, .8); }
   .faq .qa { grid-template-columns: 1fr; }
   .plate-fig.tall { justify-self: start; }
 }
-@media (max-aspect-ratio: 1/1) {
-  .athens .plate { height: 52svh; }
+@media (max-width: 760px) {
+  .tag-card.tl { top: 84px; left: 16px; }
+  .tag-card.tl h1 { font-size: 2.5rem; }
+  .tag-card.bl { left: 16px; bottom: 18px; width: calc(100vw - 32px); }
+  .tag-card.tr, .tag-card.br { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .athens { height: auto; }

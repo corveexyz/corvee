@@ -34,13 +34,18 @@ if (!calm && $("[data-athens]")) {
     defaults: { ease: "none" },
     scrollTrigger: { trigger: "[data-athens]", start: "top top", end: "bottom bottom", scrub: true, invalidateOnRefresh: true },
   });
-  tl.to("[data-hero-copy]", { y: -80, opacity: 0, duration: 0.16 }, 0)
+  const out = { tl: { x: -80, y: -40 }, tr: { x: 80, y: -40 }, bl: { x: -80, y: 50 }, br: { x: 80, y: 50 } };
+  for (const [k, v] of Object.entries(out)) tl.to(`[data-edge="${k}"]`, { ...v, opacity: 0, duration: 0.14 }, 0);
+  tl
     .fromTo(plate, { x: 0, y: 0, scale: 1 }, { x: () => toCentre().x, y: () => toCentre().y, scale: 5.2, duration: 0.66, ease: "power2.in" }, 0.04)
     .to(".l-front", { scale: 1.7, opacity: 0, duration: 0.4, ease: "power1.in" }, 0.14)
-    .to(".l-mid", { scale: 1.18, duration: 0.6, ease: "power1.in" }, 0.08)
+    .to(".l-mid", { scale: 1.07, duration: 0.6, ease: "power1.in" }, 0.08)
     .fromTo("[data-hands]", { opacity: 0, scale: 1.28 }, { opacity: 1, duration: 0.14 }, 0.58)
     .to("[data-hands]", { scale: 1, duration: 0.36, ease: "power2.out" }, 0.58)
     .fromTo("[data-handoff]", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.1, ease: "power2.out" }, 0.8);
+  // opening: the fresco is there from the first frame and settles in; the labels pin themselves to the edges
+  gsap.from("[data-intro]", { scale: 1.14, opacity: 0, filter: "blur(10px)", duration: 1.8, ease: "expo.out", clearProps: "filter" });
+  for (const [k, v] of Object.entries(out)) gsap.from(`[data-edge="${k}"]`, { x: v.x * 0.6, y: v.y * 0.6, opacity: 0, duration: 1.1, ease: "expo.out", delay: 0.55 + "tl tr bl br".split(" ").indexOf(k) * 0.08 });
   addEventListener("load", () => ScrollTrigger.refresh());
 }
 
