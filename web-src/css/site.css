@@ -504,3 +504,9 @@ body.paper .nav .btn.ghost { background: transparent; color: var(--fg); border-c
 .footer .mark { display: inline-flex; align-items: center; gap: 12px; }
 .footer .foot-mark { width: 30px; height: 30px; flex: none; }
 .nav .wordmark svg { width: 20px; height: 20px; }
+
+.nav .icon { width: 34px; height: 34px; display: grid; place-items: center; color: var(--fg); opacity: .75; border-radius: 2px; }
+.nav .icon:hover { opacity: 1; }
+.nav .icon svg { width: 16px; height: 16px; }
+.tag-card .ca-line { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font: 400 12px/1.4 var(--mono); color: var(--dim); }
+.tag-card .ca-line b { color: var(--fg); font-weight: 600; }
