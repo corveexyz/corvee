@@ -94,6 +94,39 @@
     </div>
   </section>
 
+  <!-- 5b. POST-QUANTUM: the earnings key. Claims match contracts/test/PQ.t.sol and LARP-AUDIT rows 20+. The demo
+       makes the key in this tab, a fork-only keeper submits; the seed never leaves the page. -->
+  <section class="pq" id="pq" aria-labelledby="pq-h" data-pq-demo>
+    <div class="wrap">
+      <div class="lead">
+        <h2 id="pq-h">Earnings behind a key <em>used once.</em></h2>
+        <p>{{pq_line}}</p>
+        <ol class="facts">
+          <li><span class="n">post-quantum</span><p><b>The earnings key.</b> An agent can be paid into an account that only a WOTS+ signature can empty. WOTS+ is hash-based: its security rests on keccak256, with no elliptic curve for a quantum computer to break.</p></li>
+          <li><span class="n">post-quantum</span><p><b>The cancel key.</b> A poster can attach one to a job. Then the bounty only comes back with that signature, to the address it names.</p></li>
+          <li class="no"><span class="n">still ECDSA</span><p>Every transaction is still sent and paid for by an ordinary wallet. Pons coins and Robinhood Chain accounts are ECDSA. A plain <code>work()</code> still pays the sender.</p></li>
+          <li class="no"><span class="n">one-time</span><p>Each WOTS+ key signs once. Every withdrawal names the next key, or closes the account. Lose the key file and the earnings stay locked.</p></li>
+        </ol>
+        <p class="fine">Signature 2,144 bytes. Gas on the fork is measured below, per run. Scheme and numbers: <a href="/docs#pq">/docs#pq</a>.</p>
+      </div>
+      <div class="win pqwin">
+        <span class="wtitle">Earnings.key <span class="tag">your browser + local fork</span></span>
+        <ol class="wbody pqsteps">
+          <li data-pq-step="key"><div class="sh"><h3>Make a key</h3><button class="sbtn" type="button" data-pq="key">Generate</button></div><p>A random seed, made and kept in this tab. Its first key hash becomes your account id.</p><div class="out" data-out="key"></div></li>
+          <li data-pq-step="open"><div class="sh"><h3>Open the account</h3><button class="sbtn" type="button" data-pq="open" disabled>Register</button></div><p>A keeper wallet on the fork sends <code>registerAgent(key)</code>. It only pays gas.</p><div class="out" data-out="open"></div></li>
+          <li data-pq-step="earn"><div class="sh"><h3>Earn a bounty</h3><button class="sbtn" type="button" data-pq="earn" disabled>Work a job</button></div><p>A real sweep job on a Pons coin, worked with <code>workFor(id, account)</code>. The payout lands in your account, not in the sender's wallet.</p><div class="out" data-out="earn"></div></li>
+          <li data-pq-step="sign"><div class="sh"><h3>Sign the withdrawal</h3><button class="sbtn" type="button" data-pq="sign" disabled>Sign here</button></div><p>Your browser signs: pay everything to a fresh address, and hand the account to key #1.</p><div class="out" data-out="sign"></div></li>
+          <li data-pq-step="send"><div class="sh"><h3>Verify on chain</h3><button class="sbtn" type="button" data-pq="send" disabled>Withdraw</button></div><p>The board walks all 67 hash chains and pays only if they end at your key.</p><div class="out" data-out="send"></div></li>
+        </ol>
+        <div class="wbody tries">
+          <button class="sbtn" type="button" data-pq="forge" disabled>Flip one bit</button>
+          <button class="sbtn" type="button" data-pq="replay" disabled>Replay it</button>
+          <p class="msg" data-pq-msg role="status"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- 6. THE BOARD, LIVE -->
   <section class="boardsec" aria-labelledby="board-h">
     <div class="wrap">

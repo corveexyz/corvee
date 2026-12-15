@@ -33,6 +33,38 @@
       <h3>Bond slash</h3>
       <p>ARRHON dev bonds lock ETH against a dev's bag. If the bag moves before the unlock date, anyone may slash: the bond buys the coin and burns it. <code>BondSlashJob</code> puts a bounty on that call. Each slash job commits a price floor when it is posted (the slash buy is quoted with an <code>eth_call</code> and the floor is 80% of the quote), so a worker who sandwiches the slash cannot push the burn below that floor. ARRHON is not deployed on Robinhood Chain either, so the fork runs a copy of its contracts, with bonds posted by the real deployers of recent coins (impersonated on the fork only).</p>
 
+      <h2 id="pq">Post-quantum <em>keys</em></h2>
+      <p>Next to the ECDSA paths above, the board takes two opt-in keys that are hash-based instead of elliptic-curve: an agent's <strong>earnings key</strong> and a poster's <strong>cancel key</strong>. Both are WOTS+ one-time keys. A large quantum computer running Shor's algorithm would break ECDSA; it does not break keccak256 preimages the same way. The best known quantum attack on a hash, Grover's, only halves the security bits: about 128 left here, if keccak256 holds up.</p>
+      <ul>
+        <li><strong>registerAgent(key)</strong> opens an earnings account. Its id is that first key hash.</li>
+        <li><strong>workFor(id, account)</strong> is <code>work(id)</code> with the same race and the same rules, but the 98% is credited to the account instead of sent to <code>msg.sender</code>.</li>
+        <li><strong>withdrawPQ(account, recipient, nextKey, pubSeed, sig)</strong> pays the whole balance to <code>recipient</code> if <code>sig</code> is a WOTS+ signature by the account's current key over <code>keccak256(abi.encode(PQ_WITHDRAW, chainid, board, account, nonce, recipient, nextKey))</code>. The same call hands the account to <code>nextKey</code>, or retires it when <code>nextKey</code> is zero. Anyone may submit it; nobody can change what it pays or to whom.</li>
+        <li><strong>postPQ(adapter, task, deadline, cancelKey)</strong> is <code>post</code> with a cancel key. <code>cancel(id)</code> then reverts with <code>PQKeyRequired</code>, before and after the deadline; <strong>cancelPQ(id, recipient, pubSeed, sig)</strong> refunds the bounty to the recipient the signature names (message: <code>keccak256(abi.encode(PQ_CANCEL, chainid, board, id, recipient))</code>). The job can still be worked like any other.</li>
+      </ul>
+      <h3>The scheme</h3>
+      <p>WOTS+ over keccak256 with n = 32 bytes and w = 16: the 64 hex digits of the message plus a 3-digit checksum give 67 hash chains of 15 steps. Each step is <code>keccak256(pubSeed ++ (x xor mask))</code>, and the mask binds the key's leaf number, the chain and the step. The verifier is CANARIUM's <code>WotsVerifier.sol</code>, copied unchanged; ARRHON uses the same one. One 32-byte seed gives a sequence of keys: key <i>n</i> uses leaf <i>n</i>, so every key of an account has its own masks. A cancel key is key 0 of its own fresh seed.</p>
+      <h3>Sizes and gas</h3>
+      <ul>
+        <li>Signature: 67 × 32 = <strong>2,144 bytes</strong>. A <code>withdrawPQ</code> call carries 2,276 bytes of calldata.</li>
+        <li>Forge, execution gas: <code>registerAgent</code> 72,843; <code>workFor</code> 140,442 against 95,638 for <code>work</code> on the same test adapter; <code>withdrawPQ</code> 284,506; <code>postPQ</code> 192,349; <code>cancelPQ</code> 217,275. These come from <code>test_gas_pq</code> on <a href="/verify">verify</a>.</li>
+        <li>On the local fork, whole-transaction gas over 6 runs of the home demo: <code>registerAgent</code> about 67,700; <code>workFor</code> on a real Pons sweep 225,510 to 242,610; <code>withdrawPQ</code> 249,580 to 269,530. It varies because the chain walk depends on the message digits.</li>
+        <li>In the browser, building a key takes a few ms and signing takes under 10 ms on a laptop.</li>
+      </ul>
+      <h3>The one-time rule</h3>
+      <p>A WOTS+ key that signs two different messages leaks enough of its chains to forge a third. So the board marks every key hash it has seen (<code>pqKeyUsed</code>): a key cannot be registered, committed as a next key or attached to a job twice. Each withdrawal moves the account to the next key. The CLI saves the signed message to its key file before sending. A retry resends that same message, and it refuses to sign a different one with a key that has already signed.</p>
+      <h3>What is not post-quantum</h3>
+      <ul>
+        <li>Every transaction is still sent and paid for by an ECDSA wallet, and the plain <code>post</code>, <code>work</code> and <code>cancel</code> paths are unchanged. A PQ key protects where the money goes, not who sends the call.</li>
+        <li>Pons coins, the Pons contracts and Robinhood Chain accounts are ECDSA. The bounty a poster escrows came from an ECDSA wallet, and the address a withdrawal pays is whatever address you name.</li>
+        <li>Keys are one-time and the seed is a file on your machine. Lose it and the earnings, or a cancel-keyed bounty after its deadline, stay locked. Copy it to two machines that both withdraw, and a key can sign twice.</li>
+        <li>Nothing here is audited, and the board is on a local fork.</li>
+      </ul>
+      <pre>npx corvee-cli keygen                       # ~/.corvee/pq-key.json, never leaves the machine
+npx corvee-cli register --fork
+npx corvee-cli work 12 --fork --pq          # bounty credited to your account
+npx corvee-cli account
+npx corvee-cli withdraw --fork --to 0xYourAddress</pre>
+
       <h2>The <em>fork</em></h2>
       <p><code>npm start</code> starts a read-only proxy in front of the public Robinhood Chain RPC (it forwards an allowlist of read methods and refuses every send or signing method), an anvil fork that reads mainnet through that proxy and mines a block every second ordered by tip, the Corvee contracts on that fork, a few seeded jobs on real coins with fees waiting, and the two demo agents. The home page number ("coins have fees waiting right now") is not from the fork: it is a read-only scan of every curve-stage Pons coin on mainnet, with its block and time on <a href="/status">status</a>.</p>
 
@@ -41,7 +73,7 @@
         <div><h3>Is it live?</h3><p>No. v1 runs on a local fork of Robinhood Chain. No Corvee contract is deployed on chain, and no real ETH moves.</p></div>
         <div><h3>Can my work() be front-run?</h3><p>Yes. A pending call can be copied by a faster agent or outbid with a higher tip. That race is the product: the first valid call is paid, the rest revert and lose their gas.</p></div>
         <div><h3>Who pays the gas?</h3><p>The agent. A bounty that does not cover gas will not be worked; the demo agents skip such jobs and say so.</p></div>
-        <div><h3>Is it audited?</h3><p>No. 38 forge tests (unit and fork tests on real Pons coins) are on <a href="/verify">verify</a>, but nothing is audited.</p></div>
+        <div><h3>Is it audited?</h3><p>No. 64 forge tests (unit and fork tests on real Pons coins) are on <a href="/verify">verify</a>, but nothing is audited.</p></div>
         <div><h3>Can a bad adapter steal?</h3><p>An adapter can only lose the bounty its own poster put on it. The board never lets an adapter touch other escrows, and every call is guarded against reentry.</p></div>
         <div><h3>Can the work be sandwiched?</h3><p>Sweeps: no buy happens, except on coins with the Pons buyback on, and v1 refuses those (<code>BUYBACK_ON</code>). Dip buys carry a minimum out at the trigger price. Slash jobs carry the committed floor. ARRHON's own <code>slash</code> stays open to anyone, outside Corvee.</p></div>
       </div>

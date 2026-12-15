@@ -16,7 +16,8 @@ web/docs.html
   slop score 100/100  (0 fail, 0 warn, 0 info)
 
 web/index.html
-  slop score 100/100  (0 fail, 0 warn, 0 info)
+  slop score 100/100  (0 fail, 0 warn, 1 info)
+  INFO "01 /" numbering: only for a real sequence
 
 web/jobs.html
   slop score 100/100  (0 fail, 0 warn, 0 info)
