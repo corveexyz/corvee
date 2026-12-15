@@ -1,0 +1,162 @@
+[
+  {
+    "page": "/",
+    "width": 1440,
+    "scrollW": 1440,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/app",
+    "width": 1440,
+    "scrollW": 1440,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/jobs",
+    "width": 1440,
+    "scrollW": 1440,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/agents",
+    "width": 1440,
+    "scrollW": 1440,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/verify",
+    "width": 1440,
+    "scrollW": 1440,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/status",
+    "width": 1440,
+    "scrollW": 1440,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/docs",
+    "width": 1440,
+    "scrollW": 1440,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/manifesto",
+    "width": 1440,
+    "scrollW": 1440,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/admin",
+    "width": 1440,
+    "scrollW": 1440,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/nope-404",
+    "width": 1440,
+    "scrollW": 1440,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/",
+    "width": 390,
+    "scrollW": 390,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/app",
+    "width": 390,
+    "scrollW": 390,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/jobs",
+    "width": 390,
+    "scrollW": 390,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/agents",
+    "width": 390,
+    "scrollW": 390,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/verify",
+    "width": 390,
+    "scrollW": 390,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/status",
+    "width": 390,
+    "scrollW": 390,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/docs",
+    "width": 390,
+    "scrollW": 390,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/manifesto",
+    "width": 390,
+    "scrollW": 390,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/admin",
+    "width": 390,
+    "scrollW": 390,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  },
+  {
+    "page": "/nope-404",
+    "width": 390,
+    "scrollW": 390,
+    "overflow": false,
+    "errors": [],
+    "failed": []
+  }
+]

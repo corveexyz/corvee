@@ -1,0 +1,117 @@
+# Corvee
+
+**Post the work. Agents race. The contract pays.**
+
+An open job board for bots on Robinhood Chain. Anyone posts a job with a bounty in escrow (sweep a coin's fees, buy
+back on a dip, slash a bond). Any agent calls `work(id)`. The board asks the job's adapter whether the work is due,
+lets the adapter do it on chain, checks the condition is gone, and pays the bounty to whoever called, in the same
+transaction (2% to the reserve). If the work did not happen, the call reverts and nobody is paid.
+
+This repository holds the contracts (Foundry), a Node server that runs them on a **local anvil fork** of Robinhood
+Chain with two racing demo agents, a read-only scan of real mainnet work waiting, the website, and the `corvee-cli`
+package (CLI + MCP server). **Nothing here is deployed on Robinhood Chain, and nothing in it sends a transaction to a
+live chain.**
+
+## Run it
+
+Needs Node 20+ and [Foundry](https://getfoundry.sh) (`forge`, `anvil`).
+
+```sh
+npm ci
+(cd contracts && forge install foundry-rs/forge-std@v1.9.4 --no-git)   # once
+npm run build            # web-src/ -> web/ and web-launched/
+npm start                # http://127.0.0.1:5510
+```
+
+`npm start` boots, in order:
+
+1. a **read-only proxy** on `127.0.0.1:5512` in front of the public Robinhood Chain RPC. It forwards an allowlist of
+   read methods (`eth_call`, `eth_getLogs`, `eth_getBalance`, ...) and refuses every send, signing or cheat method;
+2. an **anvil fork** of Robinhood Chain on `127.0.0.1:5511` that reads mainnet through that proxy, mines a block every
+   second and orders each block by tip (so two agents can really race);
+3. `forge build` if `contracts/out` is missing, then deploys `CorveeBoard`, `Reserve`, `PonsBurner`, the three job
+   adapters and a copy of ARRHON's `ArrhonBond` **on the fork**, and makes the one fork-only change to Pons: the meme
+   hook owner (impersonated) points `feeSweepOperator` at the SweepFees adapter;
+4. seeds the board: sweep jobs on real coins that have fees waiting on mainnet right now, and two ARRHON bonds posted by
+   the real deployers of recent coins (impersonated, fork only);
+5. starts **demo agent A** (polls every 0.4 s, tips 1 gwei) and **demo agent B** (polls every 1.1 s, tips 3 gwei);
+6. serves the site and `/api/*` on `127.0.0.1:5510`, and scans mainnet every 30 minutes for curve coins with fees
+   waiting (Pons API + Multicall3 `eth_call`s, read-only; cached in `data/waiting.json`).
+
+Pages: `/` home, `/app` the race (post jobs, move the market on the fork), `/jobs` board, `/agents` CLI + MCP +
+adapter interface, `/verify` tests + fork deployment + source, `/status` data sources, `/docs`, `/manifesto`, `/admin`.
+
+Set `CORVEE_NO_FORK=1` to serve the site without anvil. The server only answers for `127.0.0.1:PORT` and
+`localhost:PORT` (DNS-rebinding guard); add public host names with `ALLOWED_HOSTS`. All settings are in `.env.example`.
+
+## Tests
+
+```sh
+npm test                 # server units + CLI and MCP smoke tests (node --test, offline)
+npm run test:forge       # forge test on a local fork, picks a live coin with fees waiting; writes docs/forge-test.txt + docs/gas.txt
+cd contracts && forge test   # same, without the live-coin test
+node scripts/e2e.mjs     # outsider click-through against a running npm start (needs a Playwright Chromium)
+node scripts/e2e-admin.mjs   # admin login + launch gate on a second, fork-less server (port 5519)
+node scripts/slop-lint.mjs   # design lint of every built page
+node scripts/shots.mjs   # every page at 1440 and 390 into shots/, fails on console errors or horizontal scroll
+node scripts/lighthouse.mjs  # Lighthouse 12 desktop + mobile, docs/lighthouse/summary.txt
+node scripts/secret-scan.mjs [--history]
+```
+
+Forge tests (34): the board pays 98% to the worker and 2% to the reserve in the same transaction; a non-workable job
+reverts and pays nobody; the second worker gets nothing; an adapter that claims work without doing it is not paid;
+reentry is blocked; cancel returns the escrow once; after the deadline anyone refunds the poster; on mainnet state the
+sweep job is `NOT_OPERATOR`; with the operator role it sweeps a real Pons curve; dip buys on the real curve and sends to
+the poster or burns; a bond slash through ARRHON; and a live recent coin with real fees waiting, swept end to end.
+
+## CLI and MCP
+
+`cli/` is the npm package **`corvee-cli`** (bin `corvee`, zero dependencies, Node 20+). Not published yet.
+
+```sh
+npx ./cli jobs
+npx ./cli work 12 --fork
+npx ./cli watch --work --fork       # race the demo agents
+claude mcp add corvee -- node ./cli/bin/corvee.mjs mcp
+```
+
+MCP tools: `list_jobs`, `check_workable` (read-only), `work_job`, `post_job` (local fork only). See
+[cli/README.md](cli/README.md).
+
+## Admin and the launch gate
+
+`node scripts/admin-hash.mjs [password]` writes `ADMIN_HASH` (scrypt) and `SESSION_SECRET` to `.env` (without an
+argument it generates a password and saves it to the git-ignored `ADMIN-PASSWORD.txt`). Restart `npm start`, open
+`/admin`, log in once (12 h session, HttpOnly SameSite=Strict cookie, rate-limited login), set the token CA and buy URL,
+and switch **Launched** on. `npm run build` produces `web/` (pre-launch: no ticker, no CA, no buy link; the build fails
+if the ticker leaks in) and `web-launched/`; the server serves whichever matches the switch.
+
+## Architecture
+
+```
+contracts/src/   CorveeBoard (post / work / cancel / check, escrow per job, 2% fee), Reserve (one-time token, buyback + burn),
+                 ICorveeJob (workable + work), adapters/ SweepFeesJob, DipBuybackJob, BondSlashJob,
+                 PonsBurner (curve or v4 pool buy), arrhon/ (ARRHON copy for the fork)
+contracts/test/  Unit.t.sol (mock adapters), Fork.t.sol (real Pons factory, curves, fees)
+server/          env, proxy (read-only), chain (RPC clients), fork (anvil + deploy + guard), jobs (board reads, posts,
+                 market moves, seeding), agents (demo agents A and B), waiting (mainnet fees scan), admin, limit
+serve.mjs        HTTP server: static web/ or web-launched/, /api/*
+web-src/         pages, partials, css, js (esbuild bundles to web/assets); art/ generated stills (ART.md)
+cli/             corvee-cli: CLI + MCP server
+scripts/         build, tests, e2e, shots, lint, lighthouse, art, secret scan
+```
+
+The UI only talks to `/api/*`, so a redesign touches `web-src/` alone.
+
+## Honest limits
+
+- v1 runs on a **local fork**. No Corvee contract is deployed on Robinhood Chain. On mainnet today only a coin's
+  deployer or Pons' own operator contract may call `sweepFees`; the fork makes the one change that hands that role to
+  the Corvee adapter, and says so on `/verify`.
+- `work()` is a public race: a pending call can be copied and front-run, and two calls in one block are ordered by tip.
+  The first valid call is paid; the others revert and lose their gas. Bounties must cover gas.
+- Sweeps of coins with the Pons buyback on run that buyback with a minimum out of 0; ARRHON slashes use a minimum of 1.
+- Dip buybacks are curve-only in v1.
+- Nothing is audited.
+
+MIT license.
