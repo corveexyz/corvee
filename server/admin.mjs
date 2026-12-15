@@ -52,6 +52,8 @@ export function createAdmin({ dataDir, env = process.env }) {
   const secret = /^[0-9a-fA-F]{64,}$/.test(env.SESSION_SECRET || "") ? Buffer.from(env.SESSION_SECRET, "hex") : crypto.randomBytes(32);
   const hash = env.ADMIN_HASH || "";
   const attempts = new Map();
+  // live sessions by nonce: logout revokes server-side (a stolen cookie dies with it); a restart ends all sessions
+  const sessions = new Set();
 
   function verifyPassword(pw) {
     const [kind, saltHex, hashHex] = hash.split("$");
@@ -63,7 +65,9 @@ export function createAdmin({ dataDir, env = process.env }) {
 
   const sign = (payload) => crypto.createHmac("sha256", secret).update(payload).digest("base64url");
   function issue() {
-    const payload = `admin.${Date.now() + SESSION_HOURS * 3600_000}.${crypto.randomBytes(8).toString("hex")}`;
+    const nonce = crypto.randomBytes(16).toString("hex");
+    sessions.add(nonce);
+    const payload = `admin.${Date.now() + SESSION_HOURS * 3600_000}.${nonce}`;
     return `${payload}.${sign(payload)}`;
   }
   function valid(cookieHeader = "") {
@@ -75,7 +79,7 @@ export function createAdmin({ dataDir, env = process.env }) {
     const sig = Buffer.from(parts[3]);
     const want = Buffer.from(sign(payload));
     if (sig.length !== want.length || !crypto.timingSafeEqual(sig, want)) return false;
-    return Number(parts[1]) > Date.now();
+    return Number(parts[1]) > Date.now() && sessions.has(parts[2]);
   }
   function limited(ip) {
     const now = Date.now();
@@ -100,7 +104,11 @@ export function createAdmin({ dataDir, env = process.env }) {
       attempts.delete(ip);
       return { status: 200, body: { ok: true }, setCookie: cookie(issue(), SESSION_HOURS * 3600) };
     },
-    logout: () => ({ status: 200, body: { ok: true }, setCookie: cookie("", 0) }),
+    logout(cookieHeader = "") {
+      const m = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(cookieHeader);
+      if (m) sessions.delete(m[1].split(".")[2]);
+      return { status: 200, body: { ok: true }, setCookie: cookie("", 0) };
+    },
     update(cookieHeader, input) {
       if (!valid(cookieHeader)) return { status: 401, body: { ok: false, error: "log in first" } };
       const r = validateConfig(input || {}, read());

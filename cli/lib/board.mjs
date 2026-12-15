@@ -23,6 +23,21 @@ export function decodeCheck(ret) {
   return { ok: BigInt("0x" + h.slice(0, 64)) === 1n, why: decodeBytes32Reason(h.slice(64, 128)) };
 }
 
+// CorveeBoard custom errors (selectors from `cast sig`), so a refused work() reads as words, not hex
+const ERRORS = {
+  "0x1478b336": "NotOpen: another agent already worked it (or it was cancelled)",
+  "0x1289ac15": "NotWorkable: the adapter says the work is not due",
+  "0xf80dbaea": "Expired: past the deadline",
+  "0x510aa5f0": "UnknownJob",
+  "0x39e73731": "WorkNotDone: the adapter did not clear the condition",
+  "0x6d963f88": "EthTransferFailed",
+};
+export function explainRevert(e) {
+  const raw = String(e?.data?.data || e?.data || e?.message || e);
+  const m = /0x[0-9a-f]{8}/i.exec(/custom error (0x[0-9a-f]{8})/i.exec(raw)?.[1] || raw);
+  return (m && ERRORS[m[0].toLowerCase()]) || raw.slice(0, 160);
+}
+
 /** A deterministic fork-only worker address for a label (no key: anvil impersonates it). */
 export const workerAddress = (label) => "0x" + crypto.createHash("sha256").update("corvee.cli." + label).digest("hex").slice(-40);
 
@@ -81,7 +96,7 @@ export async function workOnFork({ base, rpcUrl, id, label = "cli", tipGwei = 2 
   try {
     gas = BigInt(await rpc.call("eth_estimateGas", [{ from, to: dep.board, data }]));
   } catch (e) {
-    return { sent: false, why: `simulation failed (${e instanceof RpcError ? e.message : e})`, worker: from };
+    return { sent: false, why: `too late or refused: ${explainRevert(e)}`, worker: from };
   }
   const block = await rpc.call("eth_getBlockByNumber", ["latest", false]);
   const tip = BigInt(Math.round(tipGwei * 1e9));

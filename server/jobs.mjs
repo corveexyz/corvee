@@ -6,7 +6,7 @@ import {
   abis, D, readCall, sendTx, serial, decodeLogs, explainError, reason, symbolOf, curveFees, actor, setBalance,
   ERC20, CURVE, PONS, VISITOR, SEEDER, WHALE, DEAD, forkState,
 } from "./fork.mjs";
-import { fork } from "./chain.mjs";
+import { fork, live } from "./chain.mjs";
 import { CONFIG } from "./env.mjs";
 
 export class UserError extends Error {
@@ -60,13 +60,15 @@ async function detail(kind, task) {
     };
   }
   if (kind === "slash") {
-    const b = await readCall(d.arrhon.bond, A.arrhonBond.abi, "getBond", [task]).catch(() => null);
-    if (!b) return { what: `slash ARRHON bond #${task} (unknown bond)` };
-    const [, devBalance, pledge] = await readCall(d.arrhon.bond, A.arrhonBond.abi, "check", [task]);
+    const t = await readCall(d.adapters.slash, A.slash.abi, "getTask", [task]).catch(() => null);
+    const b = t && (await readCall(d.arrhon.bond, A.arrhonBond.abi, "getBond", [t.bondId]).catch(() => null));
+    if (!b) return { what: `slash an ARRHON bond (unknown task ${task})` };
+    const [, devBalance, pledge] = await readCall(d.arrhon.bond, A.arrhonBond.abi, "check", [t.bondId]);
     const sym = await symbolOf(b.token);
     return {
-      token: b.token, symbol: sym, bondId: Number(task), dev: b.dev, bondEth: eth(b.amount), pledge: pledge.toString(), devBalance: devBalance.toString(),
-      bondStatus: BOND_STATUS[Number(b.status)], what: `slash ARRHON bond #${task} on $${sym} if the dev moves the bag`,
+      token: b.token, symbol: sym, bondId: Number(t.bondId), dev: b.dev, bondEth: eth(b.amount), pledge: pledge.toString(), devBalance: devBalance.toString(),
+      minTokensPerEth: t.minTokensPerEth.toString(), bondStatus: BOND_STATUS[Number(b.status)],
+      what: `slash ARRHON bond #${t.bondId} on $${sym} if the dev moves the bag`,
     };
   }
   return { what: "custom adapter (not one of Corvee's, unverified)" };
@@ -95,7 +97,18 @@ export async function getJob(id, { withDetail = true } = {}) {
 }
 
 const MAX_LIST = 120;
-export async function listJobs() {
+// several tabs poll this: one board read per second at most (single flight), not one per request
+let listCache = { at: 0, value: null, inflight: null };
+export function listJobs() {
+  if (listCache.value && Date.now() - listCache.at < 1000) return Promise.resolve(listCache.value);
+  listCache.inflight ||= readJobs()
+    .then((value) => { listCache = { at: Date.now(), value, inflight: null }; return value; })
+    .catch((e) => { listCache.inflight = null; throw e; });
+  return listCache.inflight;
+}
+export const dropJobsCache = () => { listCache = { at: 0, value: null, inflight: null }; };
+
+async function readJobs() {
   const A = abis();
   const count = Number(await readCall(D().board, A.board.abi, "jobCount"));
   const ids = [];
@@ -107,7 +120,9 @@ export async function listJobs() {
     network: "local fork of Robinhood Chain (demo)",
     board: D().board,
     reserveEth: eth(reserveWei, 8),
-    totals: { count, open: sum("open"), worked: sum("worked"), cancelled: sum("cancelled"), expired: sum("expired"), workable: jobs.filter((j) => j.workable).length },
+    fork: { epoch: forkState.epoch || 1, forkBlock: forkState.forkBlock, forkedAt: forkState.forkedAt || forkState.startedAt },
+    // count is every job on the board; the other totals describe the listed (newest MAX_LIST) jobs
+    totals: { count, listed: jobs.length, open: sum("open"), worked: sum("worked"), cancelled: sum("cancelled"), expired: sum("expired"), workable: jobs.filter((j) => j.workable).length },
     jobs,
   };
 }
@@ -202,10 +217,24 @@ export function postJob(body, from = VISITOR) {
       steps.push({ step: "escrow the buy budget in DipBuybackJob", tx: r.transactionHash, block: Number(r.blockNumber) });
     } else {
       adapter = d.adapters.slash;
-      await readCall(d.arrhon.bond, A.arrhonBond.abi, "getBond", [BigInt(v.bondId)]).catch(() => { throw new UserError(`no ARRHON bond #${v.bondId} on the fork`); });
-      task = BigInt(v.bondId);
+      const bond = await readCall(d.arrhon.bond, A.arrhonBond.abi, "getBond", [BigInt(v.bondId)]).catch(() => { throw new UserError(`no ARRHON bond #${v.bondId} on the fork`); });
+      if (Number(bond.status) !== 1) throw new UserError(`ARRHON bond #${v.bondId} is ${BOND_STATUS[Number(bond.status)]}, nothing left to slash`);
+      // price floor: quote the slash buy now (eth_call of the burner with the bond's ETH) and accept 20% less
+      const burned = await readCall(d.burner, A.burner.abi, "buyAndBurn", [bond.token, 0n], WHALE, bond.amount);
+      const floor = (burned * 10n ** 18n * 80n) / (bond.amount * 100n);
+      if (floor === 0n) throw new UserError("could not quote the slash buy for this bond");
+      const r = await sendTx({ from, to: adapter, data: encodeFunctionData({ abi: A.slash.abi, functionName: "create", args: [BigInt(v.bondId), floor] }) });
+      task = BigInt(decodeLogs(r).find((l) => l.event === "TaskCreated").args.task);
+      steps.push({ step: `commit a price floor of 80% of the quoted slash buy (${burned} tokens for ${eth(bond.amount)} ETH)`, tx: r.transactionHash, block: Number(r.blockNumber) });
     }
-    const p = await postOnBoard(from, adapter, task, v.bountyEth, v.minutes);
+    let p;
+    try {
+      p = await postOnBoard(from, adapter, task, v.bountyEth, v.minutes);
+    } catch (e) {
+      // never leave a dip budget stranded in the adapter without a job on the board
+      if (v.kind === "dip") await sendTx({ from, to: adapter, data: encodeFunctionData({ abi: A.dip.abi, functionName: "cancel", args: [task] }) }).catch(() => {});
+      throw e;
+    }
     steps.push({ step: `post the job with a ${v.bountyEth} ETH bounty in escrow`, tx: p.tx, block: p.block, gasUsed: p.gasUsed });
     return { id: p.id, job: await getJob(p.id), steps, network: "local fork" };
   }));
@@ -288,16 +317,20 @@ export function simMoveBag(bondId, pct = 25) {
 }
 
 // ------------------------------------------------------------------ choices for the try-it form
-export async function choices(waiting) {
+// ------------------------------------------------------------------ the coin set the demo offers
+// The public RPC keeps recent state only, and the fork reads uncached storage at its fork block. So at boot the
+// server picks a fixed set of coins and pre-warms every slot the demo flows touch (eth_call simulations), and the
+// try-it form only offers that set. If a read still hits pruned state, serve.mjs re-forks from the latest block.
+export async function choices() {
   const A = abis();
   const d = D();
   const sweep = [];
-  for (const c of (waiting?.candidates || []).slice(0, 40)) {
-    if (sweep.length >= 8) break;
+  for (const c of forkState.sweepCoins || []) {
     try {
       if (await readCall(c.curve, CURVE, "graduated")) continue;
+      // a swept coin stays on the list at 0: a whale trade on the fork builds new fees
       const fees = await curveFees(c.curve);
-      if (fees > 0n) sweep.push({ token: c.token, symbol: c.symbol, feesWaitingEth: eth(fees, 8) });
+      sweep.push({ token: c.token, symbol: c.symbol, feesWaitingEth: eth(fees, 8), hasFees: fees > 0n });
     } catch {
       /* skip coins that fail to read */
     }
@@ -311,24 +344,63 @@ export async function choices(waiting) {
     }
   }
   const bonds = [];
+  let holdingCount = 0;
   const n = Number(await readCall(d.arrhon.bond, A.arrhonBond.abi, "bondCount"));
   for (let i = 0; i < n; i++) {
     const b = await readCall(d.arrhon.bond, A.arrhonBond.abi, "getBond", [BigInt(i)]);
     const [slashable, devBalance, pledge] = await readCall(d.arrhon.bond, A.arrhonBond.abi, "check", [BigInt(i)]);
+    if (Number(b.status) === 1) holdingCount++;
     bonds.push({ bondId: i, token: b.token, symbol: await symbolOf(b.token), dev: b.dev, bondEth: eth(b.amount), status: BOND_STATUS[Number(b.status)], slashable, devBalance: devBalance.toString(), pledge: pledge.toString() });
   }
+  if (holdingCount === 0) replenishBonds();
   return { network: "local fork", visitor: VISITOR, sweep, dip, bonds };
 }
 
+/** eth_call simulations that read every slot a sweep / dip / slash flow on this coin will touch, so anvil caches them. */
+async function prewarm(c) {
+  const d = D();
+  const A = abis();
+  const sims = [
+    readCall(PONS_FACTORY(), FACTORY_ABI, "getLaunchedToken", [c.token]),
+    readCall(c.curve, CURVE, "getReserves"),
+    curveFees(c.curve),
+    readCall(c.token, ERC20, "balanceOf", [DEAD]),
+    readCall(c.token, ERC20, "balanceOf", [WHALE]),
+    readCall(c.token, ERC20, "balanceOf", [VISITOR]),
+    readCall(c.curve, CURVE, "buy", [10n ** 18n, 0n, WHALE], WHALE, 10n ** 18n),
+    readCall(c.curve, CURVE, "buy", [10n ** 16n, 0n, VISITOR], d.adapters.dip, 10n ** 16n).catch(() => null),
+    fork.call("eth_call", [{ from: d.adapters.sweep, to: c.curve, data: encodeFunctionData({ abi: parseAbi(["function sweepFees(uint256)"]), functionName: "sweepFees", args: [0n] }) }, "latest"]).catch(() => null),
+    readCall(d.burner, A.burner.abi, "route", [c.token]),
+  ];
+  await Promise.all(sims);
+}
+
 // ------------------------------------------------------------------ boot seeding
-/** Real curve coins with fees waiting: the seed poster puts small sweep bounties on the top few. */
-export async function seedSweeps(waiting, n = 3) {
-  const out = [];
-  for (const c of (waiting?.candidates || []).slice(0, 20)) {
-    if (out.length >= n) break;
+/** Pick the demo coin set: real curve coins with fees waiting (sweep) and the newest curve coins (dip), pre-warmed. */
+export async function pickCoins(waiting) {
+  const sweepCoins = [];
+  for (const c of (waiting?.candidates || []).slice(0, 30)) {
+    if (sweepCoins.length >= 8) break;
     try {
       if (await readCall(c.curve, CURVE, "graduated")) continue;
-      if ((await curveFees(c.curve)) === 0n) continue;
+      const l = await readCall(PONS_FACTORY(), FACTORY_ABI, "getLaunchedToken", [c.token]);
+      if (!l.exists || l.buybackEnabled || (await curveFees(c.curve)) === 0n) continue;
+      await prewarm(c);
+      sweepCoins.push({ token: getAddress(c.token), curve: getAddress(c.curve), symbol: c.symbol });
+    } catch {
+      /* not readable on this fork: skip */
+    }
+  }
+  forkState.sweepCoins = sweepCoins;
+  return sweepCoins;
+}
+
+/** Real curve coins with fees waiting: the seed poster puts small sweep bounties on the first few. */
+export async function seedSweeps(n = 3) {
+  const out = [];
+  for (const c of forkState.sweepCoins || []) {
+    if (out.length >= n) break;
+    try {
       const r = await postJob({ kind: "sweep", token: c.token, bounty: 0.002, minutes: 240 }, SEEDER);
       out.push({ id: r.id, symbol: c.symbol });
     } catch {
@@ -341,27 +413,85 @@ export async function seedSweeps(waiting, n = 3) {
 /** ARRHON bonds posted by real deployers of recent curve coins who still hold a bag (impersonated, fork only). */
 export async function seedBonds(n = 2) {
   const A = abis();
-  const res = await fetch(`${CONFIG.ponsApi}/launches?sort=newest&stage=curve`, { signal: AbortSignal.timeout(30_000) });
-  const items = ((await res.json()).items || []).filter((i) => i.quote?.isNative && isAddress(i.deployer || "") && isAddress(i.curve || ""));
-  forkState.dipCoins = items.slice(0, 12).map((i) => ({ token: getAddress(i.address), curve: getAddress(i.curve), symbol: String(i.symbol || "?").slice(0, 24) }));
+  const items = [];
+  let cursor = "";
+  for (let page = 0; page < 4; page++) {
+    const res = await fetch(`${CONFIG.ponsApi}/launches?sort=newest&stage=curve${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { signal: AbortSignal.timeout(30_000) });
+    const j = await res.json();
+    items.push(...(j.items || []).filter((i) => i.quote?.isNative && isAddress(i.deployer || "") && isAddress(i.curve || "")));
+    if (!j.nextCursor) break;
+    cursor = j.nextCursor;
+  }
+  // dip coins: the newest coins that exist at the fork block (the API may already list coins launched after it)
+  const dip = [];
+  for (const i of items) {
+    if (dip.length >= 10) break;
+    const c = await onForkCoin(i).catch(() => null);
+    if (c) dip.push(c);
+  }
+  forkState.dipCoins = dip.map(({ deployer, ...c }) => c);
+  // bonds: deployers who still hold a bag, found with a read-only balanceOf on the live chain (most sell early)
+  const holders = [];
+  for (let k = 0; k < items.length && holders.length < 10; k += 10) {
+    const batch = items.slice(k, k + 10);
+    const bals = await Promise.all(batch.map((it) => live.call("eth_call", [{ to: it.address, data: encodeFunctionData({ abi: ERC20, functionName: "balanceOf", args: [it.deployer] }) }, "latest"]).then(BigInt).catch(() => 0n)));
+    batch.forEach((it, j) => bals[j] > 10n ** 18n && holders.push(it));
+  }
+  forkState.bondCandidates = holders;
+  return postBonds(n);
+}
+
+/** Post up to n ARRHON bonds from the remaining candidates (real deployers who still hold, impersonated on the fork). */
+async function postBonds(n) {
+  const A = abis();
   const out = [];
   const now = await nowSec();
-  for (const it of items) {
-    if (out.length >= n) break;
-    if (out.some((o) => o.dev === it.deployer.toLowerCase())) continue;
+  const used = (forkState.bondDevs ||= new Set());
+  while (out.length < n && (forkState.bondCandidates || []).length) {
+    const h = forkState.bondCandidates.shift();
+    if (used.has(h.deployer.toLowerCase())) continue;
     try {
-      const bal = await readCall(it.address, ERC20, "balanceOf", [it.deployer]);
+      const it = await onForkCoin(h);
+      if (!it) continue;
+      const bal = await readCall(it.token, ERC20, "balanceOf", [it.deployer]);
       if (bal < 10n ** 18n) continue;
       await setBalance(it.deployer, 10n ** 18n);
       const r = await sendTx({
         from: it.deployer, to: D().arrhon.bond, value: parseEther("0.25"),
-        data: encodeFunctionData({ abi: A.arrhonBond.abi, functionName: "post", args: [it.address, bal, BigInt(now + 7 * 86400)] }),
+        data: encodeFunctionData({ abi: A.arrhonBond.abi, functionName: "post", args: [it.token, bal, BigInt(now + 7 * 86400)] }),
       });
       const ev = decodeLogs(r).find((l) => l.event === "Posted");
+      // warm the slash path too: the dev's side wallet and the burner's buy
+      await readCall(it.token, ERC20, "balanceOf", [actor("dev-side-wallet")]);
+      await readCall(D().burner, A.burner.abi, "buyAndBurn", [it.token, 0n], WHALE, 10n ** 17n).catch(() => null);
+      used.add(it.deployer.toLowerCase());
       out.push({ bondId: Number(ev.args.id), symbol: it.symbol, dev: it.deployer.toLowerCase() });
     } catch {
       /* skip coins that fail on the fork */
     }
   }
   return out;
+}
+
+/** When every bond on the fork is slashed or released, post the next real one so the slash demo keeps working. */
+export function replenishBonds() {
+  if (forkState.replenishing || !(forkState.bondCandidates || []).length) return;
+  forkState.replenishing = true;
+  serial(() => postBonds(1)).catch(() => []).finally(() => { forkState.replenishing = false; });
+}
+
+/** A Pons API item as a pre-warmed coin, or null when it does not exist at the fork block. */
+async function onForkCoin(i) {
+  const l = await readCall(PONS_FACTORY(), FACTORY_ABI, "getLaunchedToken", [i.address]);
+  if (!l.exists) return null;
+  const c = { token: getAddress(i.address), curve: getAddress(i.curve), symbol: String(i.symbol || "?").slice(0, 24), deployer: i.deployer };
+  await prewarm(c);
+  return c;
+}
+
+/** Forget per-fork caches (after a re-fork the same addresses hold fresh contracts). */
+export function resetForkCaches() {
+  sweepTasks.clear();
+  forkState.bondDevs = new Set();
+  dropJobsCache();
 }

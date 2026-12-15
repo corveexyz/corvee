@@ -65,7 +65,9 @@ export function createHandler({ base, rpcUrl, label = "mcp" }) {
     }
     if (name === "work_job") {
       if (!Number.isInteger(a.id) || a.id < 0) throw new CliError("id must be a job id");
-      const r = await workOnFork({ base, rpcUrl, id: a.id, label, tipGwei: a.tip_gwei ?? 2 });
+      const tip = a.tip_gwei ?? 2;
+      if (typeof tip !== "number" || !(tip >= 0 && tip <= 1000)) throw new CliError("tip_gwei must be a number from 0 to 1000");
+      const r = await workOnFork({ base, rpcUrl, id: a.id, label, tipGwei: tip });
       return text({ network: "local fork", ...r });
     }
     if (name === "post_job") {

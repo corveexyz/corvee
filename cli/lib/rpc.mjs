@@ -20,6 +20,8 @@ export function createRpc(url, { readOnly = false, timeoutMs = 25_000, retries =
   let id = 0;
   async function call(method, params = []) {
     if (readOnly && !READ_METHODS.has(method)) throw new RpcError(`${method} refused: this RPC is read-only`, -32601);
+    // a send that timed out may still have been accepted: never send it twice
+    const tries = /^eth_send/.test(method) ? 0 : retries;
     for (let attempt = 0; ; attempt++) {
       try {
         const res = await fetch(url, {
@@ -28,15 +30,16 @@ export function createRpc(url, { readOnly = false, timeoutMs = 25_000, retries =
           body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
           signal: AbortSignal.timeout(timeoutMs),
         });
-        if ((res.status === 429 || res.status >= 500) && attempt < retries) {
+        if ((res.status === 429 || res.status >= 500) && attempt < tries) {
           await sleep(400 * (attempt + 1));
           continue;
         }
+        if (!res.ok) throw new RpcError(`HTTP ${res.status} from the RPC`, res.status);
         const j = await res.json();
         if (j.error) throw new RpcError(j.error.message || "rpc error", j.error.code, j.error.data);
         return j.result;
       } catch (e) {
-        if (e instanceof RpcError || attempt >= retries) throw e;
+        if (e instanceof RpcError || attempt >= tries) throw e;
         await sleep(400 * (attempt + 1));
       }
     }

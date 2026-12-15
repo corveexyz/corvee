@@ -3,7 +3,7 @@
 // fee vs gas), and sends work(id) with its own priority tip. anvil mines a block every second and orders it by tip,
 // so when both agents see a job in the same block the higher tip wins and the other agent's tx is mined and reverts
 // (gas paid, nothing earned). Every number in the feed comes from a fork receipt.
-import { encodeFunctionData, formatEther } from "viem";
+import { encodeFunctionData, formatEther, parseEther } from "viem";
 import { abis, D, readCall, actor, setBalance, assertFork, waitReceipt, explainError, reason, forkState } from "./fork.mjs";
 import { fork } from "./chain.mjs";
 import { getJob, setLabel } from "./jobs.mjs";
@@ -19,19 +19,27 @@ const FEED_MAX = 60;
 const feed = []; // newest first: one entry per job that was raced
 const stats = Object.fromEntries(AGENTS.map((a) => [a.key, { wins: 0, losses: 0, skipped: 0, earnedWei: 0n, gasWei: 0n }]));
 const attempting = new Map(); // `${agent}:${jobId}` -> true while a tx is in flight
+const done = new Set(); // `${agent}:${jobId}` an agent has decided on (skipped as unprofitable, or sent)
 let openIds = [];
 let running = false;
 
 const eth = (wei, dp = 6) => Number(formatEther(BigInt(wei))).toFixed(dp).replace(/\.?0+$/, "") || "0";
 
-/** One shared scan of which jobs are open (agents still check each job themselves before they send). */
+/** One shared scan of open, unexpired jobs on Corvee's own adapters (agents still check each job before they send). */
 async function refreshOpen() {
   const A = abis();
-  const count = Number(await readCall(D().board, A.board.abi, "jobCount"));
-  const from = Math.max(0, count - 200);
+  const d = D();
+  const known = new Set(Object.values(d.adapters).map((a) => a.toLowerCase()));
+  const count = Number(await readCall(d.board, A.board.abi, "jobCount"));
+  const now = Number((await fork.call("eth_getBlockByNumber", ["latest", false])).timestamp);
   const ids = [];
   const reads = [];
-  for (let i = from; i < count; i++) reads.push(readCall(D().board, A.board.abi, "getJob", [BigInt(i)]).then((j) => Number(j.status) === 1 && ids.push(i)));
+  for (let i = Math.max(0, count - 200); i < count; i++) {
+    reads.push(readCall(d.board, A.board.abi, "getJob", [BigInt(i)]).then((j) => {
+      // a bot that runs unknown adapter code is a bot that can be griefed: the demo agents only race Corvee's own
+      if (Number(j.status) === 1 && Number(j.deadline) >= now && known.has(j.adapter.toLowerCase())) ids.push(i);
+    }));
+  }
   await Promise.all(reads);
   openIds = ids.sort((a, b) => a - b);
 }
@@ -48,7 +56,7 @@ function entryFor(jobId) {
 
 async function tryJob(agent, id) {
   const k = `${agent.key}:${id}`;
-  if (attempting.has(k)) return;
+  if (attempting.has(k) || done.has(k)) return;
   const A = abis();
   const board = D().board;
   const [ok] = await readCall(board, A.board.abi, "check", [BigInt(id)]);
@@ -57,24 +65,40 @@ async function tryJob(agent, id) {
   const seenBlock = Number(await fork.call("eth_blockNumber"));
   const data = encodeFunctionData({ abi: A.board.abi, functionName: "work", args: [BigInt(id)] });
   const e = entryFor(id);
+  let hash = null;
   try {
-    const job = await getJob(id);
-    Object.assign(e, { kind: job.kind, what: job.detail?.what || null, symbol: job.detail?.symbol || null, bountyEth: job.bountyEth });
-    // price the work: payout after the 2% reserve fee must beat the gas
-    const gas = BigInt(await fork.call("eth_estimateGas", [{ from: agent.addr, to: board, data }]));
-    const base = BigInt((await fork.call("eth_getBlockByNumber", ["latest", false])).baseFeePerGas || "0x0");
+    // ---- before sending: a failure here means nothing was sent
+    let gas, base, payoutWei;
+    try {
+      const job = await getJob(id);
+      Object.assign(e, { kind: job.kind, what: job.detail?.what || null, symbol: job.detail?.symbol || null, bountyEth: job.bountyEth });
+      gas = BigInt(await fork.call("eth_estimateGas", [{ from: agent.addr, to: board, data }]));
+      base = BigInt((await fork.call("eth_getBlockByNumber", ["latest", false])).baseFeePerGas || "0x0");
+      payoutWei = (parseEther(job.bountyEth) * 98n) / 100n;
+    } catch (err) {
+      const x = explainError(err);
+      if (!e.attempts.some((a) => a.key === agent.key)) {
+        stats[agent.key].skipped++;
+        e.attempts.push({ agent: agent.name, key: agent.key, result: "too late", note: x.name === "NotOpen" ? "already worked before it could send, no tx" : `simulation failed: ${x.name}, no tx`, seenBlock });
+      }
+      done.add(k);
+      return;
+    }
     const tip = agent.tipGwei * GWEI;
     const maxFee = base * 2n + tip;
-    const payoutWei = (BigInt(Math.round(Number(job.bountyEth) * 1e9)) * 10n ** 9n * 98n) / 100n;
+    // price the work: payout after the 2% reserve fee must beat the gas
     if (gas * maxFee >= payoutWei) {
       stats[agent.key].skipped++;
       e.attempts.push({ agent: agent.name, key: agent.key, result: "skipped", note: "bounty does not cover gas", seenBlock });
+      done.add(k);
       return;
     }
-    const hash = await fork.call("eth_sendTransaction", [{
+    // ---- send (never retried: rpc.mjs does not retry eth_send*)
+    hash = await fork.call("eth_sendTransaction", [{
       from: agent.addr, to: board, data, gas: "0x" + ((gas * 13n) / 10n).toString(16),
       maxPriorityFeePerGas: "0x" + tip.toString(16), maxFeePerGas: "0x" + maxFee.toString(16),
     }]);
+    done.add(k);
     const r = await waitReceipt(hash, { allowRevert: true });
     const gasWei = BigInt(r.gasUsed) * BigInt(r.effectiveGasPrice || maxFee);
     stats[agent.key].gasWei += gasWei;
@@ -96,12 +120,8 @@ async function tryJob(agent, id) {
     }
     e.attempts.push(att);
   } catch (err) {
-    // the job looked open, but by the time this agent priced it another tx had already been mined: no tx sent
-    const x = explainError(err);
-    if (!e.attempts.some((a) => a.key === agent.key)) {
-      stats[agent.key].skipped++;
-      e.attempts.push({ agent: agent.name, key: agent.key, result: "too late", note: x.name === "NotOpen" ? "already worked before it could send, no tx" : `simulation failed: ${x.name}, no tx`, seenBlock });
-    }
+    // after the send: the tx exists but its outcome could not be read; say so instead of calling it "too late"
+    e.attempts.push({ agent: agent.name, key: agent.key, result: "unknown", tx: hash, note: `sent, receipt not read: ${String(err.message || err).slice(0, 80)}`, seenBlock });
   } finally {
     attempting.delete(k);
     e.attempts.sort((a, b) => (a.block ?? 1e12) - (b.block ?? 1e12) || (a.index ?? 0) - (b.index ?? 0));
@@ -135,6 +155,18 @@ export async function startAgents() {
     }
   })();
   for (const a of AGENTS) loop(a);
+}
+
+/** After a re-fork: clear the race history (old job ids no longer exist) and fund the agents again. */
+export async function resetAgents() {
+  feed.length = 0;
+  attempting.clear();
+  done.clear();
+  openIds = [];
+  for (const a of AGENTS) {
+    Object.assign(stats[a.key], { wins: 0, losses: 0, skipped: 0, earnedWei: 0n, gasWei: 0n });
+    await setBalance(a.addr, 10n ** 18n);
+  }
 }
 
 export function stopAgents() {

@@ -85,7 +85,7 @@ export async function run(argv, { print = console.log, env = process.env } = {})
     const j = await api(base, "/api/jobs");
     const jobs = args.open ? j.jobs.filter((x) => x.status === "open") : j.jobs;
     if (args.json) return print(JSON.stringify({ ...j, jobs }, null, 2));
-    print(`${j.network}: ${j.totals.count} jobs, ${j.totals.open} open (${j.totals.workable} workable now), ${j.totals.worked} worked, ${j.totals.cancelled} cancelled`);
+    print(`${j.network}: ${j.totals.count} jobs (newest ${j.totals.listed ?? j.jobs.length} listed), ${j.totals.open} open (${j.totals.workable} workable now), ${j.totals.worked} worked, ${j.totals.cancelled} cancelled`);
     for (const x of jobs) print("  " + jobLine(x));
     return;
   }
@@ -128,14 +128,27 @@ export async function run(argv, { print = console.log, env = process.env } = {})
     const intervalMs = 2000;
     print(`watching ${base}${args.work ? ` and racing as ${label}` : ""} (Ctrl+C to stop)`);
     for (let tick = 0; args.ticks === undefined || tick < Number(args.ticks); tick++) {
-      const j = await api(base, "/api/jobs");
+      let j;
+      try {
+        j = await api(base, "/api/jobs");
+      } catch (e) {
+        print(`${new Date().toISOString().slice(11, 19)} UTC  ${e.message}, retrying`); // one bad tick never ends the watch
+        await new Promise((t) => setTimeout(t, intervalMs));
+        continue;
+      }
       for (const x of [...j.jobs].reverse()) {
         const key = `${x.status}:${x.workable}`;
         if (seen.get(x.id) !== key) {
           seen.set(x.id, key);
           print(`${new Date().toISOString().slice(11, 19)} UTC  ` + jobLine(x));
         }
-        if (args.work && x.status === "open" && x.workable) printWork(await workOnFork({ base, rpcUrl, id: x.id, label, tipGwei }), x.id, print);
+        if (args.work && x.status === "open" && x.workable) {
+          try {
+            printWork(await workOnFork({ base, rpcUrl, id: x.id, label, tipGwei }), x.id, print);
+          } catch (e) {
+            print(`job #${x.id}: ${e.message}`);
+          }
+        }
       }
       await new Promise((t) => setTimeout(t, intervalMs));
     }

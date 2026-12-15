@@ -85,8 +85,9 @@ export async function startAnvil() {
   ], { stdio: ["ignore", "ignore", "pipe"] });
   let spawnError = null;
   anvilProc.on("error", (e) => { spawnError = e; forkState.status = "error"; forkState.error = `anvil could not start: ${e.message}. Install Foundry: https://getfoundry.sh`; });
-  anvilProc.stderr.on("data", (d) => { forkState.error = String(d).slice(0, 400); });
-  anvilProc.on("exit", (code) => { if (forkState.status !== "stopped") { forkState.status = "down"; forkState.error = `anvil exited (${code})`; } });
+  let stderr = "";
+  anvilProc.stderr.on("data", (d) => { stderr = (stderr + d).slice(-400); forkState.error = stderr; });
+  anvilProc.on("exit", (code) => { if (forkState.status !== "stopped") { forkState.status = "down"; forkState.error = `anvil exited (${code})${stderr ? ": " + stderr.trim() : ""}`; } });
   for (let i = 0; i < 240; i++) {
     if (spawnError) throw new Error(forkState.error);
     if (anvilProc.exitCode !== null) throw new Error(`anvil exited (${anvilProc.exitCode}): ${forkState.error || "no output"}`);
@@ -94,6 +95,7 @@ export async function startAnvil() {
       await fork.call("eth_chainId");
       forkState.forkBlock = Number(await fork.call("eth_blockNumber"));
       forkState.startedAt = new Date().toISOString();
+      forkState.forkedAt = forkState.startedAt;
       forkState.error = null;
       return;
     } catch {
@@ -118,9 +120,9 @@ export async function assertFork() {
 }
 
 // ------------------------------------------------------------------ calls and sends
-export const readCall = async (to, abi, functionName, args = [], from) => {
+export const readCall = async (to, abi, functionName, args = [], from, value) => {
   const data = encodeFunctionData({ abi, functionName, args });
-  const ret = await fork.call("eth_call", [{ to, data, ...(from ? { from } : {}) }, "latest"]);
+  const ret = await fork.call("eth_call", [{ to, data, ...(from ? { from } : {}), ...(value ? { value: "0x" + BigInt(value).toString(16) } : {}) }, "latest"]);
   return decodeFunctionResult({ abi, functionName, data: ret });
 };
 

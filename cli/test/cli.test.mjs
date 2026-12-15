@@ -106,7 +106,7 @@ test("help text never offers a live-chain write", () => {
 test("jobs and check read the API", async () => {
   const c = capture();
   await run(["jobs", "--api", base], c);
-  assert.match(c.lines[0], /2 jobs, 2 open \(1 workable now\)/);
+  assert.match(c.lines[0], /2 jobs \(newest 2 listed\), 2 open \(1 workable now\)/);
   assert.match(c.lines[1], /#1 .*WORKABLE/);
   const k = capture();
   await run(["check", "0", "--api", base], k);
@@ -217,4 +217,24 @@ test("mcp over stdio: corvee mcp answers initialize and work_job on the fork", a
   assert.equal(sent.length, 1);
   child.stdin.end();
   await new Promise((ok) => child.on("exit", ok));
+});
+
+test("refused work() reverts read as words", async () => {
+  const { explainRevert } = await import("../lib/board.mjs");
+  assert.match(explainRevert({ message: "execution reverted: custom error 0x1478b336: 0000" }), /NotOpen: another agent already worked it/);
+  assert.match(explainRevert({ data: "0x1289ac15" + "0".repeat(128) }), /NotWorkable/);
+});
+
+test("rpc never retries a send (a timed-out send may already be accepted)", async () => {
+  let hits = 0;
+  const s = http.createServer((req, res) => { hits++; res.writeHead(503); res.end("{}"); });
+  await new Promise((ok) => s.listen(0, "127.0.0.1", ok));
+  const rpc = createRpc(`http://127.0.0.1:${s.address().port}`, { retries: 3 });
+  await assert.rejects(rpc.call("eth_sendTransaction", [{}]));
+  assert.equal(hits, 1);
+  hits = 0;
+  await assert.rejects(rpc.call("eth_blockNumber"));
+  assert.equal(hits, 4, "reads are retried");
+  s.closeAllConnections();
+  s.close();
 });

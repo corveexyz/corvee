@@ -144,3 +144,13 @@ test("config: fork RPC is local, ports are Corvee's", () => {
   if (!process.env.ANVIL_PORT) assert.equal(CONFIG.anvilPort, 5511);
   if (!process.env.PROXY_PORT) assert.equal(CONFIG.proxyPort, 5512);
 });
+
+test("admin: logout revokes the session server-side", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "corvee-admin-"));
+  const admin = createAdmin({ dataDir: dir, env: { ADMIN_HASH: hashOf("correct horse battery"), SESSION_SECRET: crypto.randomBytes(32).toString("hex") } });
+  const cookie = admin.login("3.3.3.3", "correct horse battery").setCookie.split(";")[0];
+  assert.equal(admin.valid(cookie), true);
+  admin.logout(`theme=dark; ${cookie}`); // not the first cookie in the header
+  assert.equal(admin.valid(cookie), false, "a copied cookie dies with the logout");
+  fs.rmSync(dir, { recursive: true, force: true });
+});

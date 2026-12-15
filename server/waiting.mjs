@@ -38,6 +38,7 @@ export async function listCurveCoins({ ponsApi = CONFIG.ponsApi, maxPages = MAX_
       break;
     }
     cursor = j.nextCursor;
+    await sleep(150);
   }
   return { coins, complete };
 }
@@ -81,7 +82,7 @@ export async function readFees(coins, blockTag, rpc = live) {
       const fees = q + t;
       if (fees > 0n) rows.push({ ...c, quoteFee: q.toString(), creatorTax: t.toString(), fees: fees.toString() });
     });
-    await sleep(250); // stay well under the public RPC's rate limit
+    await sleep(600); // stay well under the public RPC's rate limit (the fork shares it)
   }
   rows.sort((a, b) => (BigInt(b.fees) > BigInt(a.fees) ? 1 : -1));
   return { rows, errors };
