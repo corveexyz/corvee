@@ -1,7 +1,7 @@
 # Lighthouse 12, Playwright Chromium headless, against npm start on http://127.0.0.1:5510
-home-desktop: performance 100, accessibility 100, best-practices 100, seo 100 | LCP 0.6 s TBT 0 ms CLS 0.029 | cpu x1 | 2026-12-15T02:31:05.767Z
-home-mobile: performance 99, accessibility 100, best-practices 100, seo 100 | LCP 2.0 s TBT 0 ms CLS 0 | cpu x4 | 2026-12-15T02:31:20.864Z
-app-desktop: performance 100, accessibility 100, best-practices 100, seo 100 | LCP 0.4 s TBT 0 ms CLS 0 | cpu x1 | 2026-12-15T02:31:36.178Z
-app-mobile: performance 99, accessibility 100, best-practices 100, seo 100 | LCP 2.0 s TBT 10 ms CLS 0 | cpu x4 | 2026-12-15T02:32:22.514Z
-jobs-desktop: performance 100, accessibility 100, best-practices 100, seo 100 | LCP 0.6 s TBT 0 ms CLS 0.01 | cpu x1 | 2026-12-15T02:32:37.237Z
-jobs-mobile: performance 99, accessibility 100, best-practices 100, seo 100 | LCP 2.0 s TBT 0 ms CLS 0.028 | cpu x4 | 2026-12-15T02:32:51.377Z
+home-desktop: performance 100, accessibility 100, best-practices 100, seo 100 | LCP 0.6 s TBT 0 ms CLS 0.024 | cpu x1 | 2026-12-15T03:29:12.111Z
+home-mobile: performance 99, accessibility 100, best-practices 100, seo 100 | LCP 2.0 s TBT 0 ms CLS 0.003 | cpu x4 | 2026-12-15T03:29:28.381Z
+app-desktop: performance 100, accessibility 100, best-practices 100, seo 100 | LCP 0.6 s TBT 0 ms CLS 0 | cpu x1 | 2026-12-15T03:29:52.575Z
+app-mobile: performance 99, accessibility 100, best-practices 100, seo 100 | LCP 2.0 s TBT 10 ms CLS 0 | cpu x4 | 2026-12-15T03:30:06.797Z
+jobs-desktop: performance 100, accessibility 100, best-practices 100, seo 100 | LCP 0.6 s TBT 0 ms CLS 0.01 | cpu x1 | 2026-12-15T03:30:21.238Z
+jobs-mobile: performance 99, accessibility 100, best-practices 96, seo 100 | LCP 2.0 s TBT 0 ms CLS 0 | cpu x4 | 2026-12-15T03:30:35.645Z

@@ -19,7 +19,7 @@ Needs Node 20+ and [Foundry](https://getfoundry.sh) (`forge`, `anvil`).
 ```sh
 npm ci
 (cd contracts && forge install foundry-rs/forge-std@v1.9.4 --no-git)   # once
-npm run build            # web-src/ -> web/ and web-launched/
+npm run build            # web-src/ -> web/ and web-launched/ (on Windows, stop npm start first: it holds files in web/)
 npm start                # http://127.0.0.1:5510
 ```
 
@@ -58,11 +58,11 @@ node scripts/lighthouse.mjs  # Lighthouse 12 desktop + mobile, docs/lighthouse/s
 node scripts/secret-scan.mjs [--history]
 ```
 
-Forge tests (34): the board pays 98% to the worker and 2% to the reserve in the same transaction; a non-workable job
+Forge tests (37): the board pays 98% to the worker and 2% to the reserve in the same transaction; a non-workable job
 reverts and pays nobody; the second worker gets nothing; an adapter that claims work without doing it is not paid;
 reentry is blocked; cancel returns the escrow once; after the deadline anyone refunds the poster; on mainnet state the
 sweep job is `NOT_OPERATOR`; with the operator role it sweeps a real Pons curve; dip buys on the real curve and sends to
-the poster or burns; a bond slash through ARRHON; and a live recent coin with real fees waiting, swept end to end.
+the poster or burns; a bond slash through ARRHON with a committed price floor, and a sandwich below that floor that reverts and pays nobody; the reserve buyback is keeper-only with a non-zero minimum; buyback coins are not swept; and a live recent coin with real fees waiting, swept end to end.
 
 ## CLI and MCP
 
@@ -110,7 +110,11 @@ The UI only talks to `/api/*`, so a redesign touches `web-src/` alone.
   the Corvee adapter, and says so on `/verify`.
 - `work()` is a public race: a pending call can be copied and front-run, and two calls in one block are ordered by tip.
   The first valid call is paid; the others revert and lose their gas. Bounties must cover gas.
-- Sweeps of coins with the Pons buyback on run that buyback with a minimum out of 0; ARRHON slashes use a minimum of 1.
+- v1 does not sweep coins with the Pons buyback on (that sweep would buy with a minimum out of 0). Slash jobs commit a
+  price floor (80% of a quoted buy) when posted; ARRHON's own permissionless `slash` is outside Corvee's control.
+- The public RPC keeps recent state only. The fork pre-warms the coins the demo offers at boot (first boot takes 2 to
+  5 minutes) and re-forks from the latest block by itself when it meets pruned state; jobs from the old fork are gone
+  then (`/status` shows the fork epoch).
 - Dip buybacks are curve-only in v1.
 - Nothing is audited.
 

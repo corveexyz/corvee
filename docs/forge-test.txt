@@ -1,9 +1,7 @@
-# forge test, 2026-12-15T02:01:04.246Z
+# forge test, 2026-12-15T02:52:12.836Z
 # fork: https://rpc.mainnet.chain.robinhood.com (latest block, local fork in forge)
-# live coin for test_realCoinWithFeesWaiting_sweepJob: VERKS 0x608b478597161e65c7d3e33acfe8294254a9f75f (curve 0xbc4cfd20ee60d985da4ccc2bbfdac1e2a5641422, 3495951133856619 wei of fees waiting)
-Compiling 1 files with Solc 0.8.30
-Solc 0.8.30 finished in 1.06s
-Compiler run successful!
+# live coin for test_realCoinWithFeesWaiting_sweepJob: KOBITO 0x19ba936827a199c0e376706a5d26a298975e9ca3 (curve 0xff54320bad5d5beb833cd135528d67d6925fbbb4, 912210000000000 wei of fees waiting)
+No files changed, compilation skipped
 
 Ran 15 tests for test/Unit.t.sol:UnitTest
 [PASS] testFuzz_feeSplit(uint96) (runs: 256, μ: 328811, ~: 328811)
@@ -21,32 +19,35 @@ Ran 15 tests for test/Unit.t.sol:UnitTest
 [PASS] test_work_reentryIsBlocked() (gas: 797188)
 [PASS] test_work_secondWorkerGetsNothing() (gas: 358899)
 [PASS] test_work_workerThatRejectsEthReverts() (gas: 471108)
-Suite result: ok. 15 passed; 0 failed; 0 skipped; finished in 14.10ms (25.99ms CPU time)
+Suite result: ok. 15 passed; 0 failed; 0 skipped; finished in 17.32ms (34.37ms CPU time)
 
-Ran 19 tests for test/Fork.t.sol:ForkTest
-[PASS] test_bondSlash_paysWorkerWhenDevSells() (gas: 3054932)
-[PASS] test_bondSlash_unknownBondNotWorkable() (gas: 2063397)
+Ran 22 tests for test/Fork.t.sol:ForkTest
+[PASS] test_bondSlash_paysWorkerWhenDevSells() (gas: 3691264)
+[PASS] test_bondSlash_sandwichBelowFloorRevertsAndPaysNobody() (gas: 3637761)
+[PASS] test_bondSlash_unknownBondAndZeroFloorRefused() (gas: 2478237)
 [PASS] test_dip_burnModeSendsTokensToDead() (gas: 978744)
 [PASS] test_dip_createValidates() (gas: 122298)
-[PASS] test_dip_notWorkableUntilPriceDips() (gas: 659934)
+[PASS] test_dip_notWorkableUntilPriceDips() (gas: 659956)
 [PASS] test_dip_ownerCancelReturnsBudget() (gas: 607243)
-[PASS] test_dip_strangerCannotCancelOrWorkDirectly() (gas: 772316)
-[PASS] test_dip_workBuysOnRealCurveSendsTokensToPoster() (gas: 1065296)
-[PASS] test_realCoinWithFeesWaiting_sweepJob() (gas: 540016)
+[PASS] test_dip_strangerCannotCancelOrWorkDirectly() (gas: 772361)
+[PASS] test_dip_workBuysOnRealCurveSendsTokensToPoster() (gas: 1065303)
+[PASS] test_realCoinWithFeesWaiting_sweepJob() (gas: 591455)
 Logs:
-  real fees swept (wei): 3495951133856619
+  real fees swept (wei): 912210000000000
 
+[PASS] test_reserve_buybackIsKeeperOnlyWithAFloor() (gas: 380645)
+[PASS] test_sweep_buybackCoinNotWorkable() (gas: 3950557)
 [PASS] test_sweep_cancelReturnsEscrow() (gas: 317049)
 [PASS] test_sweep_deadlinePassedNoWorkAnyoneRefundsPoster() (gas: 565858)
-[PASS] test_sweep_feesWaitingAfterRealTrades() (gas: 493184)
-[PASS] test_sweep_mainnetOperatorMeansNotWorkable() (gas: 548913)
-[PASS] test_sweep_noFeesRevertsAndPaysNobody() (gas: 376396)
-[PASS] test_sweep_onlyBoardCallsAdapter() (gas: 366503)
-[PASS] test_sweep_rejectsNonPonsCoin() (gas: 59685)
-[PASS] test_sweep_secondJobOnSameCoinNotWorkableUntilNewFees() (gas: 1149420)
-[PASS] test_sweep_secondWorkerGetsNothing() (gas: 709715)
-[PASS] test_sweep_workPaysWorkerAndSweepsRealCurve() (gas: 775196)
-Suite result: ok. 19 passed; 0 failed; 0 skipped; finished in 21.79s (16.94s CPU time)
+[PASS] test_sweep_feesWaitingAfterRealTrades() (gas: 493162)
+[PASS] test_sweep_mainnetOperatorMeansNotWorkable() (gas: 607253)
+[PASS] test_sweep_noFeesRevertsAndPaysNobody() (gas: 408032)
+[PASS] test_sweep_onlyBoardCallsAdapter() (gas: 366459)
+[PASS] test_sweep_rejectsNonPonsCoin() (gas: 59620)
+[PASS] test_sweep_secondJobOnSameCoinNotWorkableUntilNewFees() (gas: 1245734)
+[PASS] test_sweep_secondWorkerGetsNothing() (gas: 741966)
+[PASS] test_sweep_workPaysWorkerAndSweepsRealCurve() (gas: 836672)
+Suite result: ok. 22 passed; 0 failed; 0 skipped; finished in 29.80s (36.45s CPU time)
 
 ╭------------------------------------------+-----------------+--------+--------+--------+---------╮
 | src/CorveeBoard.sol:CorveeBoard Contract |                 |        |        |        |         |
@@ -61,15 +62,15 @@ Suite result: ok. 19 passed; 0 failed; 0 skipped; finished in 21.79s (16.94s CPU
 |------------------------------------------+-----------------+--------+--------+--------+---------|
 | cancel                                   |           31310 |  40260 |  45737 |  48118 |       7 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-| check                                    |            2503 |  15517 |   8717 |  42132 |       4 |
+| check                                    |            2503 |  22807 |   8717 |  71291 |       4 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
 | getJob                                   |           14168 |  14168 |  14168 |  14168 |       4 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
 | jobCount                                 |            2302 |   2302 |   2302 |   2302 |       1 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-| post                                     |           27204 | 143552 | 146352 | 146352 |     289 |
+| post                                     |           27204 | 143493 | 146352 | 146352 |     290 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-| work                                     |           31311 | 119640 | 120010 | 264659 |     282 |
+| work                                     |           31311 | 120982 | 120010 | 276125 |     283 |
 ╰------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 ╭----------------------------------------+-----------------+-------+--------+-------+---------╮
@@ -83,23 +84,43 @@ Suite result: ok. 19 passed; 0 failed; 0 skipped; finished in 21.79s (16.94s CPU
 |----------------------------------------+-----------------+-------+--------+-------+---------|
 | Function Name                          | Min             | Avg   | Median | Max   | # Calls |
 |----------------------------------------+-----------------+-------+--------+-------+---------|
-| devOf                                  |            5861 |  5861 |   5861 |  5861 |       1 |
+| devOf                                  |            5861 |  5861 |   5861 |  5861 |       2 |
 |----------------------------------------+-----------------+-------+--------+-------+---------|
-| route                                  |           36565 | 36565 |  36565 | 36565 |       1 |
+| route                                  |           36565 | 36565 |  36565 | 36565 |       3 |
 ╰----------------------------------------+-----------------+-------+--------+-------+---------╯
+
+╭----------------------------------+-----------------+-------+--------+--------+---------╮
+| src/Reserve.sol:Reserve Contract |                 |       |        |        |         |
++========================================================================================+
+| Deployment Cost                  | Deployment Size |       |        |        |         |
+|----------------------------------+-----------------+-------+--------+--------+---------|
+|                           438968 |            2000 |       |        |        |         |
+|----------------------------------+-----------------+-------+--------+--------+---------|
+|                                  |                 |       |        |        |         |
+|----------------------------------+-----------------+-------+--------+--------+---------|
+| Function Name                    | Min             | Avg   | Median | Max    | # Calls |
+|----------------------------------+-----------------+-------+--------+--------+---------|
+| buyback                          |           21488 | 86287 |  23620 | 213755 |       3 |
+|----------------------------------+-----------------+-------+--------+--------+---------|
+| setToken                         |           84595 | 84595 |  84595 |  84595 |       1 |
+╰----------------------------------+-----------------+-------+--------+--------+---------╯
 
 ╭-----------------------------------------------------+-----------------+-------+--------+-------+---------╮
 | src/adapters/BondSlashJob.sol:BondSlashJob Contract |                 |       |        |       |         |
 +==========================================================================================================+
 | Deployment Cost                                     | Deployment Size |       |        |       |         |
 |-----------------------------------------------------+-----------------+-------+--------+-------+---------|
-|                                              287643 |            1343 |       |        |       |         |
+|                                              653050 |            3062 |       |        |       |         |
 |-----------------------------------------------------+-----------------+-------+--------+-------+---------|
 |                                                     |                 |       |        |       |         |
 |-----------------------------------------------------+-----------------+-------+--------+-------+---------|
 | Function Name                                       | Min             | Avg   | Median | Max   | # Calls |
 |-----------------------------------------------------+-----------------+-------+--------+-------+---------|
-| workable                                            |            3094 | 11290 |  11918 | 18232 |       4 |
+| create                                              |           21620 | 54775 |  56124 | 85235 |       4 |
+|-----------------------------------------------------+-----------------+-------+--------+-------+---------|
+| minBurned                                           |           22010 | 22010 |  22010 | 22010 |       1 |
+|-----------------------------------------------------+-----------------+-------+--------+-------+---------|
+| workable                                            |            2478 | 14779 |  22634 | 22644 |       5 |
 ╰-----------------------------------------------------+-----------------+-------+--------+-------+---------╯
 
 ╭-------------------------------------------------------+-----------------+--------+--------+--------+---------╮
@@ -133,19 +154,19 @@ Suite result: ok. 19 passed; 0 failed; 0 skipped; finished in 21.79s (16.94s CPU
 +============================================================================================================+
 | Deployment Cost                                     | Deployment Size |        |        |        |         |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
-|                                              807352 |            3760 |        |        |        |         |
+|                                              856654 |            3999 |        |        |        |         |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
 |                                                     |                 |        |        |        |         |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
 | Function Name                                       | Min             | Avg    | Median | Max    | # Calls |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
-| create                                              |           51295 | 115950 | 122416 | 122416 |      11 |
+| create                                              |           51295 | 116489 | 122416 | 122416 |      12 |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
 | feesWaiting                                         |           14359 |  14359 |  14359 |  14359 |       6 |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
 | work                                                |           21541 |  21541 |  21541 |  21541 |       1 |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
-| workable                                            |            6031 |  20428 |  29900 |  29901 |      15 |
+| workable                                            |           11189 |  41960 |  54624 |  59060 |      16 |
 ╰-----------------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 ╭-----------------------------------------------+-----------------+--------+--------+--------+---------╮
@@ -159,11 +180,11 @@ Suite result: ok. 19 passed; 0 failed; 0 skipped; finished in 21.79s (16.94s CPU
 |-----------------------------------------------+-----------------+--------+--------+--------+---------|
 | Function Name                                 | Min             | Avg    | Median | Max    | # Calls |
 |-----------------------------------------------+-----------------+--------+--------+--------+---------|
-| check                                         |            2230 |   8618 |   8687 |  14868 |       4 |
+| check                                         |            2230 |  11708 |  14868 |  14868 |       4 |
 |-----------------------------------------------+-----------------+--------+--------+--------+---------|
-| getBond                                       |           11716 |  11716 |  11716 |  11716 |       1 |
+| getBond                                       |            2598 |   9204 |  11716 |  11716 |      10 |
 |-----------------------------------------------+-----------------+--------+--------+--------+---------|
-| post                                          |          204482 | 204482 | 204482 | 204482 |       1 |
+| post                                          |          204482 | 204482 | 204482 | 204482 |       2 |
 ╰-----------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 ╭----------------------------------+-----------------+-------+--------+-------+---------╮
@@ -229,4 +250,4 @@ Suite result: ok. 19 passed; 0 failed; 0 skipped; finished in 21.79s (16.94s CPU
 ╰---------------------------------------+-----------------+-----+--------+-----+---------╯
 
 
-Ran 2 test suites in 21.80s (21.81s CPU time): 34 tests passed, 0 failed, 0 skipped (34 total tests)
+Ran 2 test suites in 29.81s (29.82s CPU time): 37 tests passed, 0 failed, 0 skipped (37 total tests)
