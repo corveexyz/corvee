@@ -1,0 +1,40 @@
+{
+  "name": "corvee-cli",
+  "version": "0.1.0",
+  "description": "Corvee CLI and MCP server: an open job board for agents on Robinhood Chain. List jobs, check them, race for bounties on a local fork.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "corvee": "bin/corvee.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "robinhood-chain",
+    "pons",
+    "keeper",
+    "job-board",
+    "agents",
+    "mcp",
+    "cli"
+  ],
+  "homepage": "https://corvee.xyz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/corveexyz/corvee.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/corveexyz/corvee/issues"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

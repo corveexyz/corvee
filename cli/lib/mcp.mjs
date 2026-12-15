@@ -1,0 +1,141 @@
+// `corvee mcp`: a Model Context Protocol server on stdio (newline-delimited JSON-RPC 2.0, no dependencies).
+// Tools: list_jobs, check_workable (read-only), work_job and post_job (local fork only). stdout carries protocol
+// messages only; logs go to stderr.
+import readline from "node:readline";
+import { createRequire } from "node:module";
+import { api, workOnFork, CliError } from "./board.mjs";
+
+const VERSION = createRequire(import.meta.url)("../package.json").version;
+const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+
+export const TOOLS = [
+  {
+    name: "list_jobs",
+    description: "List jobs on the Corvee board (local fork of Robinhood Chain): id, kind (sweep / dip / slash), status, bounty in ETH, whether it is workable right now and why not.",
+    inputSchema: { type: "object", properties: { open_only: { type: "boolean", description: "only open jobs" } }, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "check_workable",
+    description: "Check whether one job is workable right now (the board's check(id), read-only), with the adapter's details.",
+    inputSchema: { type: "object", properties: { id: { type: "integer", minimum: 0 } }, required: ["id"], additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "work_job",
+    description: "Race for a job on the LOCAL FORK only: checks it first, then sends work(id) from a fork-only worker address. If the work happens, the board pays the bounty (minus 2%) in the same transaction. Refuses any RPC that is not a local anvil fork of chain 4663.",
+    inputSchema: { type: "object", properties: { id: { type: "integer", minimum: 0 }, tip_gwei: { type: "number", minimum: 0, maximum: 1000 } }, required: ["id"], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "post_job",
+    description: "Post a job on the LOCAL FORK only, as the demo visitor. kind=sweep needs token (a Pons curve coin), kind=dip needs token (+ dip_pct, budget_eth), kind=slash needs bond_id (an ARRHON bond on the fork).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: ["sweep", "dip", "slash"] },
+        token: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
+        bond_id: { type: "integer", minimum: 0 },
+        bounty_eth: { type: "number", minimum: 0.0001, maximum: 1 },
+        minutes: { type: "integer", minimum: 2, maximum: 1440 },
+        dip_pct: { type: "number", minimum: 1, maximum: 90 },
+        budget_eth: { type: "number", minimum: 0.001, maximum: 5 },
+      },
+      required: ["kind"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+];
+
+const text = (obj) => ({ content: [{ type: "text", text: typeof obj === "string" ? obj : JSON.stringify(obj, null, 2) }] });
+const slimJob = (j) => ({ id: j.id, kind: j.kind, status: j.status, bounty_eth: j.bountyEth, workable: j.workable, why: j.why, what: j.detail?.what, worker: j.workerLabel, deadline_utc: j.deadlineUtc });
+
+export function createHandler({ base, rpcUrl, label = "mcp" }) {
+  async function callTool(name, a = {}) {
+    if (name === "list_jobs") {
+      const j = await api(base, "/api/jobs");
+      const jobs = (a.open_only ? j.jobs.filter((x) => x.status === "open") : j.jobs).map(slimJob);
+      return text({ network: j.network, totals: j.totals, jobs });
+    }
+    if (name === "check_workable") {
+      if (!Number.isInteger(a.id) || a.id < 0) throw new CliError("id must be a job id");
+      const j = await api(base, `/api/jobs/${a.id}`);
+      return text({ ...slimJob(j), detail: j.detail });
+    }
+    if (name === "work_job") {
+      if (!Number.isInteger(a.id) || a.id < 0) throw new CliError("id must be a job id");
+      const r = await workOnFork({ base, rpcUrl, id: a.id, label, tipGwei: a.tip_gwei ?? 2 });
+      return text({ network: "local fork", ...r });
+    }
+    if (name === "post_job") {
+      const body = { kind: a.kind, token: a.token, bondId: a.bond_id, bounty: a.bounty_eth ?? 0.002, minutes: a.minutes ?? 60, dipPct: a.dip_pct, budget: a.budget_eth };
+      const j = await api(base, "/api/jobs", body);
+      return text({ network: "local fork", id: j.id, job: slimJob(j.job), steps: j.steps });
+    }
+    throw Object.assign(new Error(`unknown tool ${name}`), { code: -32602 });
+  }
+
+  /** Handles one JSON-RPC message; returns the response object, or null for notifications. */
+  return async function handle(msg) {
+    if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
+      return msg && msg.id !== undefined ? { jsonrpc: "2.0", id: msg.id ?? null, error: { code: -32600, message: "invalid request" } } : null;
+    }
+    const isNote = msg.id === undefined || msg.id === null;
+    const ok = (result) => (isNote ? null : { jsonrpc: "2.0", id: msg.id, result });
+    const fail = (code, message) => (isNote ? null : { jsonrpc: "2.0", id: msg.id, error: { code, message } });
+    switch (msg.method) {
+      case "initialize": {
+        const asked = msg.params?.protocolVersion;
+        return ok({
+          protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: "corvee", version: VERSION },
+          instructions: "Corvee is an on-chain job board for bots on Robinhood Chain (this server talks to a LOCAL FORK). list_jobs, then check_workable, then work_job to race for a bounty. post_job posts new work on the fork.",
+        });
+      }
+      case "notifications/initialized":
+      case "notifications/cancelled":
+        return null;
+      case "ping":
+        return ok({});
+      case "tools/list":
+        return ok({ tools: TOOLS });
+      case "tools/call": {
+        const name = msg.params?.name;
+        if (!TOOLS.some((t) => t.name === name)) return fail(-32602, `unknown tool ${name}`);
+        try {
+          return ok(await callTool(name, msg.params?.arguments || {}));
+        } catch (e) {
+          // tool failures are results with isError, so the model sees them
+          return ok({ ...text(`error: ${e.message}`), isError: true });
+        }
+      }
+      default:
+        return fail(-32601, `method not found: ${msg.method}`);
+    }
+  };
+}
+
+export function startMcp(opts) {
+  const handle = createHandler(opts);
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  const write = (obj) => obj && process.stdout.write(JSON.stringify(obj) + "\n");
+  process.stderr.write(`corvee mcp ${VERSION} on stdio, server ${opts.base}\n`);
+  rl.on("line", async (line) => {
+    if (!line.trim()) return;
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      return write({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } });
+    }
+    if (Array.isArray(msg)) {
+      const out = (await Promise.all(msg.map(handle))).filter(Boolean);
+      if (out.length) write(out);
+      return;
+    }
+    write(await handle(msg));
+  });
+  return new Promise((resolve) => rl.on("close", resolve));
+}
