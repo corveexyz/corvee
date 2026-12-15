@@ -49,3 +49,9 @@ docs/lighthouse/*.json
 ADMIN-PASSWORD*.txt
 deploy/.env.prod
 deploy/*.tgz
+
+# launch kit (private until launch)
+kit/
+BRIEF-KIT.md
+LOG-KIT.md
+run-kit.log
