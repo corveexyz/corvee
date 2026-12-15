@@ -44,3 +44,8 @@ run-build.cmd
 run-build.log
 shots/vs-nulith/
 docs/lighthouse/*.json
+
+# deploy secrets and bundles
+ADMIN-PASSWORD*.txt
+deploy/.env.prod
+deploy/*.tgz
