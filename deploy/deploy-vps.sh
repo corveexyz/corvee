@@ -40,6 +40,7 @@ User=corvee
 WorkingDirectory=$APP
 Environment=HOME=$APP
 Environment=PORT=$PORT
+Environment=ALLOWED_HOSTS=$DOMAIN,www.$DOMAIN
 Environment=ANVIL=$APP/anvil-wrap.sh
 Environment=NODE_OPTIONS=--max-old-space-size=128
 ExecStart=/usr/local/bin/node serve.mjs
