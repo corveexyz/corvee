@@ -11,6 +11,7 @@ import {DipBuybackJob} from "../src/adapters/DipBuybackJob.sol";
 import {BondSlashJob} from "../src/adapters/BondSlashJob.sol";
 import {ArrhonBond} from "../src/arrhon/ArrhonBond.sol";
 import {ArrhonReserve} from "../src/arrhon/ArrhonReserve.sol";
+import {PQKeys} from "./PQKeys.sol";
 
 interface IOwnedHook {
     function owner() external view returns (address);
@@ -226,6 +227,83 @@ contract ForkTest is Test {
         assertEq(sweep.feesWaiting(task), 0);
         assertEq(agentA.balance, 0.00196 ether);
         emit log_named_uint("real fees swept (wei)", fees);
+    }
+
+    // ------------------------------------------------------------------ post-quantum (WOTS+) on real Pons coins
+
+    /// An agent account keyed by a WOTS+ key earns a sweep of a real Pons curve and withdraws with a signature.
+    function test_pq_workForCreditsAccountAndWithdrawPQPays_realCurve() public {
+        _handOperatorToSweep();
+        bytes32 seed = keccak256("corvee fork pq agent");
+        vm.prank(agentA);
+        bytes32 account = board.registerAgent(PQKeys.keyOf(seed, 0));
+        (uint256 id, uint256 task) = _postSweepJob(0.01 ether);
+        _trade(1 ether);
+        assertGt(sweep.feesWaiting(task), 0);
+        uint256 before = agentA.balance;
+        vm.prank(agentA);
+        board.workFor(id, account);
+        assertEq(agentA.balance, before, "the ECDSA submitter only paid gas");
+        assertEq(sweep.feesWaiting(task), 0, "real curve swept");
+        (,, uint256 bal) = board.agentOf(account);
+        assertEq(bal, 0.0098 ether);
+
+        address cold = makeAddr("pq cold wallet");
+        bytes32 next = PQKeys.keyOf(seed, 1);
+        bytes32[67] memory sig = PQKeys.sign(seed, 0, board.pqWithdrawDigest(account, 0, cold, next));
+        bytes32 ps = PQKeys.pubSeedOf(seed, 0);
+        sig[0] = bytes32(uint256(sig[0]) ^ 1);
+        vm.expectRevert(CorveeBoard.BadPQSignature.selector);
+        board.withdrawPQ(account, cold, next, ps, sig);
+        sig[0] = bytes32(uint256(sig[0]) ^ 1);
+        vm.prank(agentB);
+        board.withdrawPQ(account, cold, next, ps, sig);
+        assertEq(cold.balance, 0.0098 ether);
+        vm.expectRevert(CorveeBoard.BadPQSignature.selector);
+        board.withdrawPQ(account, cold, next, ps, sig);
+    }
+
+    /// A sweep job on a real coin posted with a WOTS+ cancel key: the poster's ECDSA key cannot cancel it, the
+    /// WOTS+ signature can, and the refund goes where the signature says.
+    function test_pq_cancelKeyOnRealCoinJob() public {
+        bytes32 cseed = keccak256("corvee fork pq cancel");
+        uint256 task = sweep.create(token, 0);
+        vm.prank(poster);
+        uint256 id = board.postPQ{value: 0.01 ether}(address(sweep), task, deadline, PQKeys.keyOf(cseed, 0));
+        vm.prank(poster);
+        vm.expectRevert(abi.encodeWithSelector(CorveeBoard.PQKeyRequired.selector, id));
+        board.cancel(id);
+        address cold = makeAddr("pq refund wallet");
+        bytes32[67] memory sig = PQKeys.sign(cseed, 0, board.pqCancelDigest(id, cold));
+        board.cancelPQ(id, cold, PQKeys.pubSeedOf(cseed, 0), sig);
+        assertEq(cold.balance, 0.01 ether);
+    }
+
+    /// The live coin picked by scripts/forge-test.mjs (CORVEE_REAL_COIN), swept for a WOTS+ earnings account.
+    function test_pq_realLiveCoin_workForAndWithdraw() public {
+        address real = vm.envOr("CORVEE_REAL_COIN", address(0));
+        if (real == address(0)) {
+            vm.skip(true);
+            return;
+        }
+        _handOperatorToSweep();
+        bytes32 seed = keccak256("corvee live pq agent");
+        bytes32 account = board.registerAgent(PQKeys.keyOf(seed, 0));
+        uint256 task = sweep.create(real, 0);
+        assertGt(sweep.feesWaiting(task), 0, "the picked coin has fees waiting on mainnet");
+        vm.prank(poster);
+        uint256 id = board.post{value: 0.002 ether}(address(sweep), task, deadline);
+        vm.prank(agentA);
+        board.workFor(id, account);
+        assertEq(sweep.feesWaiting(task), 0);
+        address cold = makeAddr("live pq cold");
+        bytes32 next = PQKeys.keyOf(seed, 1);
+        bytes32 ps = PQKeys.pubSeedOf(seed, 0);
+        bytes32[67] memory sig = PQKeys.sign(seed, 0, board.pqWithdrawDigest(account, 0, cold, next));
+        uint256 g = gasleft();
+        board.withdrawPQ(account, cold, next, ps, sig);
+        emit log_named_uint("withdrawPQ gas on the fork (live coin)", g - gasleft());
+        assertEq(cold.balance, 0.00196 ether);
     }
 
     // ------------------------------------------------------------------ DipBuyback
