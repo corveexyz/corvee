@@ -1,8 +1,9 @@
+# npm pack --dry-run, 2026-12-15T05:02:11Z (AUDIT 2)
 npm notice
 npm notice package: corvee-cli@0.1.0
 npm notice Tarball Contents
 npm notice 1.1kB LICENSE
-npm notice 3.6kB README.md
+npm notice 3.7kB README.md
 npm notice 245B bin/corvee.mjs
 npm notice 6.1kB lib/board.mjs
 npm notice 7.4kB lib/cli.mjs
@@ -13,10 +14,10 @@ npm notice Tarball Details
 npm notice name: corvee-cli
 npm notice version: 0.1.0
 npm notice filename: corvee-cli-0.1.0.tgz
-npm notice package size: 11.1 kB
-npm notice unpacked size: 30.5 kB
-npm notice shasum: 1593ca192df282155c1404dfc366fa87c1d389d0
-npm notice integrity: sha512-ouY6VSESKBLaq[...]du4Y3+AzqXIKA==
+npm notice package size: 11.2 kB
+npm notice unpacked size: 30.6 kB
+npm notice shasum: f9052b0f10dcafceb1c4d2b2eaf6a3088d49a71d
+npm notice integrity: sha512-nSa/xJ/+5Z9r/[...]YemlfpPzOxdxQ==
 npm notice total files: 8
 npm notice
 corvee-cli-0.1.0.tgz

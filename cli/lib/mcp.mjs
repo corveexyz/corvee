@@ -29,7 +29,7 @@ export const TOOLS = [
   },
   {
     name: "post_job",
-    description: "Post a job on the LOCAL FORK only, as the demo visitor. kind=sweep needs token (a Pons curve coin), kind=dip needs token (+ dip_pct, budget_eth), kind=slash needs bond_id (an ARRHON bond on the fork).",
+    description: "Post a job on the LOCAL FORK only, as the demo visitor. kind=sweep needs token, kind=dip needs token (a coin from the demo set the server offers at GET /api/choices) (+ dip_pct, budget_eth), kind=slash needs bond_id (an ARRHON bond on the fork).",
     inputSchema: {
       type: "object",
       properties: {

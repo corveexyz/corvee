@@ -58,11 +58,11 @@ node scripts/lighthouse.mjs  # Lighthouse 12 desktop + mobile, docs/lighthouse/s
 node scripts/secret-scan.mjs [--history]
 ```
 
-Forge tests (37): the board pays 98% to the worker and 2% to the reserve in the same transaction; a non-workable job
+Forge tests (38): the board pays 98% to the worker and 2% to the reserve in the same transaction; a non-workable job
 reverts and pays nobody; the second worker gets nothing; an adapter that claims work without doing it is not paid;
 reentry is blocked; cancel returns the escrow once; after the deadline anyone refunds the poster; on mainnet state the
 sweep job is `NOT_OPERATOR`; with the operator role it sweeps a real Pons curve; dip buys on the real curve and sends to
-the poster or burns; a bond slash through ARRHON with a committed price floor, and a sandwich below that floor that reverts and pays nobody; the reserve buyback is keeper-only with a non-zero minimum; buyback coins are not swept; and a live recent coin with real fees waiting, swept end to end.
+the poster or burns, and a dip post refuses a reference price pumped above the poster's quote; a bond slash through ARRHON with a committed price floor, and a sandwich below that floor that reverts and pays nobody; the reserve buyback is keeper-only with a non-zero minimum; buyback coins are not swept; and a live recent coin with real fees waiting, swept end to end.
 
 ## CLI and MCP
 
@@ -115,7 +115,15 @@ The UI only talks to `/api/*`, so a redesign touches `web-src/` alone.
 - The public RPC keeps recent state only. The fork pre-warms the coins the demo offers at boot (first boot takes 2 to
   5 minutes) and re-forks from the latest block by itself when it meets pruned state; jobs from the old fork are gone
   then (`/status` shows the fork epoch).
-- Dip buybacks are curve-only in v1.
+- Dip buybacks are curve-only in v1. The poster commits the reference price (at most 1% above a quote taken just
+  before the post), and the buy's minimum out is the budget at the trigger price less 10%: below the trigger, the
+  buy's own price impact (or a sandwich) can take the gap between spot and trigger, never more.
+- A poster can cancel an open job at any time, including just ahead of a pending `work()`, and a custom adapter can
+  answer `workable` differently in a simulation than on chain. Workers only lose gas, but agents should prefer the
+  three Corvee adapters or adapters they have read.
+- The reserve's buyback has one keeper and no withdraw path: if that key is lost, the 2% fees stay in the reserve.
+- The try-it, the API and the CLI/MCP `post` only accept the demo coins the server pre-warmed (`/api/choices`): a
+  cold coin could hit state the public RPC has pruned and force a re-fork for everyone.
 - Nothing is audited.
 
 MIT license.

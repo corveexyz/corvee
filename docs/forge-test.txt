@@ -1,6 +1,6 @@
-# forge test, 2026-12-15T02:52:12.836Z
+# forge test, 2026-12-15T04:59:28.742Z
 # fork: https://rpc.mainnet.chain.robinhood.com (latest block, local fork in forge)
-# live coin for test_realCoinWithFeesWaiting_sweepJob: KOBITO 0x19ba936827a199c0e376706a5d26a298975e9ca3 (curve 0xff54320bad5d5beb833cd135528d67d6925fbbb4, 912210000000000 wei of fees waiting)
+# live coin for test_realCoinWithFeesWaiting_sweepJob: CRYPT 0x1f469d74c267d1a8237f7a5a9e2e8bfbb600f704 (curve 0x300cf694898df3166b9ee224e2521fd5ad7d46a5, 1339200000000000 wei of fees waiting)
 No files changed, compilation skipped
 
 Ran 15 tests for test/Unit.t.sol:UnitTest
@@ -19,35 +19,36 @@ Ran 15 tests for test/Unit.t.sol:UnitTest
 [PASS] test_work_reentryIsBlocked() (gas: 797188)
 [PASS] test_work_secondWorkerGetsNothing() (gas: 358899)
 [PASS] test_work_workerThatRejectsEthReverts() (gas: 471108)
-Suite result: ok. 15 passed; 0 failed; 0 skipped; finished in 17.32ms (34.37ms CPU time)
+Suite result: ok. 15 passed; 0 failed; 0 skipped; finished in 14.97ms (28.93ms CPU time)
 
-Ran 22 tests for test/Fork.t.sol:ForkTest
-[PASS] test_bondSlash_paysWorkerWhenDevSells() (gas: 3691264)
-[PASS] test_bondSlash_sandwichBelowFloorRevertsAndPaysNobody() (gas: 3637761)
-[PASS] test_bondSlash_unknownBondAndZeroFloorRefused() (gas: 2478237)
-[PASS] test_dip_burnModeSendsTokensToDead() (gas: 978744)
-[PASS] test_dip_createValidates() (gas: 122298)
-[PASS] test_dip_notWorkableUntilPriceDips() (gas: 659956)
-[PASS] test_dip_ownerCancelReturnsBudget() (gas: 607243)
-[PASS] test_dip_strangerCannotCancelOrWorkDirectly() (gas: 772361)
-[PASS] test_dip_workBuysOnRealCurveSendsTokensToPoster() (gas: 1065303)
-[PASS] test_realCoinWithFeesWaiting_sweepJob() (gas: 591455)
+Ran 23 tests for test/Fork.t.sol:ForkTest
+[PASS] test_bondSlash_paysWorkerWhenDevSells() (gas: 3691259)
+[PASS] test_bondSlash_sandwichBelowFloorRevertsAndPaysNobody() (gas: 3637753)
+[PASS] test_bondSlash_unknownBondAndZeroFloorRefused() (gas: 2478227)
+[PASS] test_dip_burnModeSendsTokensToDead() (gas: 1003826)
+[PASS] test_dip_createValidates() (gas: 123940)
+[PASS] test_dip_notWorkableUntilPriceDips() (gas: 680539)
+[PASS] test_dip_ownerCancelReturnsBudget() (gas: 627756)
+[PASS] test_dip_pumpBeforeCreateReverts() (gas: 296569)
+[PASS] test_dip_strangerCannotCancelOrWorkDirectly() (gas: 797379)
+[PASS] test_dip_workBuysOnRealCurveSendsTokensToPoster() (gas: 1090461)
+[PASS] test_realCoinWithFeesWaiting_sweepJob() (gas: 572324)
 Logs:
-  real fees swept (wei): 912210000000000
+  real fees swept (wei): 1339200000000000
 
-[PASS] test_reserve_buybackIsKeeperOnlyWithAFloor() (gas: 380645)
-[PASS] test_sweep_buybackCoinNotWorkable() (gas: 3950557)
+[PASS] test_reserve_buybackIsKeeperOnlyWithAFloor() (gas: 380668)
+[PASS] test_sweep_buybackCoinNotWorkable() (gas: 3950562)
 [PASS] test_sweep_cancelReturnsEscrow() (gas: 317049)
-[PASS] test_sweep_deadlinePassedNoWorkAnyoneRefundsPoster() (gas: 565858)
-[PASS] test_sweep_feesWaitingAfterRealTrades() (gas: 493162)
-[PASS] test_sweep_mainnetOperatorMeansNotWorkable() (gas: 607253)
-[PASS] test_sweep_noFeesRevertsAndPaysNobody() (gas: 408032)
+[PASS] test_sweep_deadlinePassedNoWorkAnyoneRefundsPoster() (gas: 565861)
+[PASS] test_sweep_feesWaitingAfterRealTrades() (gas: 493168)
+[PASS] test_sweep_mainnetOperatorMeansNotWorkable() (gas: 607282)
+[PASS] test_sweep_noFeesRevertsAndPaysNobody() (gas: 408013)
 [PASS] test_sweep_onlyBoardCallsAdapter() (gas: 366459)
-[PASS] test_sweep_rejectsNonPonsCoin() (gas: 59620)
-[PASS] test_sweep_secondJobOnSameCoinNotWorkableUntilNewFees() (gas: 1245734)
-[PASS] test_sweep_secondWorkerGetsNothing() (gas: 741966)
-[PASS] test_sweep_workPaysWorkerAndSweepsRealCurve() (gas: 836672)
-Suite result: ok. 22 passed; 0 failed; 0 skipped; finished in 29.80s (36.45s CPU time)
+[PASS] test_sweep_rejectsNonPonsCoin() (gas: 59688)
+[PASS] test_sweep_secondJobOnSameCoinNotWorkableUntilNewFees() (gas: 1245737)
+[PASS] test_sweep_secondWorkerGetsNothing() (gas: 741972)
+[PASS] test_sweep_workPaysWorkerAndSweepsRealCurve() (gas: 836684)
+Suite result: ok. 23 passed; 0 failed; 0 skipped; finished in 26.47s (26.81s CPU time)
 
 ╭------------------------------------------+-----------------+--------+--------+--------+---------╮
 | src/CorveeBoard.sol:CorveeBoard Contract |                 |        |        |        |         |
@@ -70,7 +71,7 @@ Suite result: ok. 22 passed; 0 failed; 0 skipped; finished in 29.80s (36.45s CPU
 |------------------------------------------+-----------------+--------+--------+--------+---------|
 | post                                     |           27204 | 143493 | 146352 | 146352 |     290 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-| work                                     |           31311 | 120982 | 120010 | 276125 |     283 |
+| work                                     |           31311 | 120932 | 120010 | 276125 |     283 |
 ╰------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 ╭----------------------------------------+-----------------+-------+--------+-------+---------╮
@@ -128,25 +129,27 @@ Suite result: ok. 22 passed; 0 failed; 0 skipped; finished in 29.80s (36.45s CPU
 +==============================================================================================================+
 | Deployment Cost                                       | Deployment Size |        |        |        |         |
 |-------------------------------------------------------+-----------------+--------+--------+--------+---------|
-|                                               1515230 |            6973 |        |        |        |         |
+|                                               1551571 |            7144 |        |        |        |         |
 |-------------------------------------------------------+-----------------+--------+--------+--------+---------|
 |                                                       |                 |        |        |        |         |
 |-------------------------------------------------------+-----------------+--------+--------+--------+---------|
 | Function Name                                         | Min             | Avg    | Median | Max    | # Calls |
 |-------------------------------------------------------+-----------------+--------+--------+--------+---------|
-| cancel                                                |           31359 |  38132 |  38132 |  44906 |       2 |
+| cancel                                                |           31314 |  38087 |  38087 |  44861 |       2 |
 |-------------------------------------------------------+-----------------+--------+--------+--------+---------|
-| create                                                |           27591 | 156604 | 233990 | 233993 |       8 |
+| create                                                |           28089 | 147762 | 234468 | 234471 |       9 |
 |-------------------------------------------------------+-----------------+--------+--------+--------+---------|
-| currentPrice                                          |           16693 |  16693 |  16693 |  16693 |       1 |
+| currentPrice                                          |           16715 |  16715 |  16715 |  16715 |       1 |
 |-------------------------------------------------------+-----------------+--------+--------+--------+---------|
 | getTask                                               |           18479 |  18479 |  18479 |  18479 |       3 |
 |-------------------------------------------------------+-----------------+--------+--------+--------+---------|
-| triggerPrice                                          |            7166 |   7166 |   7166 |   7166 |       1 |
+| priceOf                                               |           12251 |  12251 |  12251 |  12251 |       7 |
 |-------------------------------------------------------+-----------------+--------+--------+--------+---------|
-| work                                                  |           26526 |  26526 |  26526 |  26526 |       1 |
+| triggerPrice                                          |            7188 |   7188 |   7188 |   7188 |       1 |
 |-------------------------------------------------------+-----------------+--------+--------+--------+---------|
-| workable                                              |            1047 |  16749 |  27523 |  27524 |       7 |
+| work                                                  |           26548 |  26548 |  26548 |  26548 |       1 |
+|-------------------------------------------------------+-----------------+--------+--------+--------+---------|
+| workable                                              |            1069 |  16771 |  27545 |  27546 |       7 |
 ╰-------------------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 ╭-----------------------------------------------------+-----------------+--------+--------+--------+---------╮
@@ -160,7 +163,7 @@ Suite result: ok. 22 passed; 0 failed; 0 skipped; finished in 29.80s (36.45s CPU
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
 | Function Name                                       | Min             | Avg    | Median | Max    | # Calls |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
-| create                                              |           51295 | 116489 | 122416 | 122416 |      12 |
+| create                                              |           51295 | 116488 | 122416 | 122416 |      12 |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
 | feesWaiting                                         |           14359 |  14359 |  14359 |  14359 |       6 |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
@@ -250,4 +253,4 @@ Suite result: ok. 22 passed; 0 failed; 0 skipped; finished in 29.80s (36.45s CPU
 ╰---------------------------------------+-----------------+-----+--------+-----+---------╯
 
 
-Ran 2 test suites in 29.81s (29.82s CPU time): 37 tests passed, 0 failed, 0 skipped (37 total tests)
+Ran 2 test suites in 26.47s (26.48s CPU time): 38 tests passed, 0 failed, 0 skipped (38 total tests)

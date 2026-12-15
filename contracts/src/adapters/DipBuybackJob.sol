@@ -11,7 +11,8 @@ import {IERC20, IPonsCurveFactory, IPonsCurveFees, PonsLaunch} from "../Interfac
 ///         curve and sends the tokens to the recipient (the poster, or 0x...dEaD to burn them). One buy per task.
 /// @dev v1 is curve-only: a coin that graduates to its Uniswap v4 pool is no longer workable and the poster cancels.
 ///      Price = quoteReserve * 1e18 / tokenReserve from curve.getReserves() (the curve's own virtual reserves).
-///      minTokensOut = budget at the trigger price minus `maxSlipBps`, so a sandwich cannot take more than that.
+///      minTokensOut = budget at the trigger price minus `maxSlipBps`, so a sandwich cannot take more than that. The poster commits `maxRefPrice`: a create that lands after someone pumped the curve
+///      (to set a high reference and make the dip trigger at once) reverts instead of escrowing the budget.
 contract DipBuybackJob is ICorveeJob {
     enum Status {
         None,
@@ -54,6 +55,8 @@ contract DipBuybackJob is ICorveeJob {
     error NotWaiting(uint256 task);
     error NotOwner(address caller, address owner);
     error NotDipped(uint256 price, uint256 trigger);
+    error RefPriceTooHigh(uint256 refPrice, uint256 maxRefPrice);
+    error PriceTooLow(uint256 refPrice);
     error EthTransferFailed();
 
     event TaskCreated(
@@ -78,7 +81,8 @@ contract DipBuybackJob is ICorveeJob {
     receive() external payable {} // curve refunds (a buy that completes the curve) come back here and go to the recipient
 
     /// @notice Escrow msg.value as the buy budget. burn = true sends the bought tokens to 0x...dEaD.
-    function create(address token, uint16 dipBps, uint16 maxSlipBps, bool burn)
+    ///         maxRefPrice: the highest spot price the poster accepts as the reference (quote it just before sending).
+    function create(address token, uint16 dipBps, uint16 maxSlipBps, bool burn, uint256 maxRefPrice)
         external
         payable
         nonReentrant
@@ -92,6 +96,8 @@ contract DipBuybackJob is ICorveeJob {
         if (l.pairToken != address(0)) revert NotEthPaired(token);
         if (IPonsCurveFees(l.curve).graduated()) revert AlreadyGraduated(token);
         uint256 ref = priceOf(l.curve);
+        if (ref > maxRefPrice) revert RefPriceTooHigh(ref, maxRefPrice);
+        if (ref * (10_000 - dipBps) / 10_000 == 0) revert PriceTooLow(ref);
         task = _tasks.length;
         address recipient = burn ? DEAD : msg.sender;
         _tasks.push(Task(msg.sender, Status.Waiting, token, l.curve, recipient, dipBps, maxSlipBps, ref, msg.value, 0));
@@ -130,7 +136,9 @@ contract DipBuybackJob is ICorveeJob {
         if (price > trigger) revert NotDipped(price, trigger);
 
         uint256 budget = t.budget;
-        // tokens the budget buys at the trigger price, less the allowed slippage (curve fee and creator tax included)
+        // tokens the budget buys at the trigger price, less the allowed slippage (curve fee, creator tax and the buy's
+        // own price impact included). The poster's guarantee is the trigger price: below it, the buy's price impact
+        // (or a sandwich) may take the gap between spot and trigger, never more.
         uint256 minOut = budget * 1e18 / trigger * (10_000 - t.maxSlipBps) / 10_000;
         t.status = Status.Bought;
         // t.budget stays as history: Bought cannot be bought or cancelled again

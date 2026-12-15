@@ -10,7 +10,7 @@ published, and nothing was sent to a live chain.
   post-check of the adapter's `workable`, 98% to the worker and 2% to the reserve in the same tx), `Reserve` (one-time
   token, keeper-only buyback with a floor, no withdraw), adapters `SweepFeesJob` (real Pons `sweepFees`),
   `DipBuybackJob` (curve dip -> buy with min-out, tokens to the poster or burned), `BondSlashJob` (ARRHON slash with a
-  committed price floor). **37 forge tests pass** (15 unit, 22 fork on the real Pons factory and curves, incl. a live
+  committed price floor). **38 forge tests pass** (15 unit, 23 fork on the real Pons factory and curves, incl. a live
   coin with real fees waiting: `npm run test:forge`, output on `/verify` and in `docs/forge-test.txt`).
 - **Backend** (`serve.mjs`, `server/`): read-only proxy, anvil fork with 1 s blocks ordered by tip, deploy, the one
   fork-only Pons change (hook owner hands `feeSweepOperator` to the adapter), seeding on real coins, two racing demo
@@ -22,11 +22,22 @@ published, and nothing was sent to a live chain.
   `/docs`, `/manifesto`, `/admin`, 404.
 - **npm package** `corvee-cli` (`cli/`, bin `corvee`, zero deps, Node >= 20): `jobs`, `check`, `work --fork`, `watch
   [--work --fork]`, `post --fork`, `mcp` (stdio MCP: `list_jobs`, `check_workable`, `work_job` and `post_job` fork-only).
-  `npm pack --dry-run`: 8 files, 10.6 kB (`docs/npm-pack-dry-run.txt`). **Not published.**
-- **Tests and checks**: `npm test` 28/28 (server + CLI + MCP, offline), e2e click-through 32/32 (three runs in a row on
+  `npm pack --dry-run`: 8 files, 11.2 kB (`docs/npm-pack-dry-run.txt`). **Not published.**
+- **Tests and checks**: `npm test` 29/29 (server + CLI + MCP, offline), e2e click-through 32/32 (three runs in a row on
   one fork), e2e-admin 9/9, live MCP smoke ok, slop-lint 100/100 on all 10 pages (`docs/slop-lint.txt`), shots of every
   page at 1440 and 390 (`shots/`, 0 console errors, no horizontal scroll), Lighthouse desktop 100 / mobile 99, TBT 0 to
   10 ms at 4x CPU, accessibility 100 (`docs/lighthouse/summary.txt`), secret scan clean over the whole git history.
+
+## AUDIT 2 (separate run, final state)
+
+A second, independent run audited the repo from a clean install (see `AUDIT-2.md`). It found 0 critical and 0 high
+issues, and fixed 2 medium ones in `dca28bc`. The dip reference price is now committed by the poster, so a pump just
+before a dip post reverts. Visitor writes only accept the pre-warmed demo coins, so nobody can force a re-fork that
+wipes everyone's jobs. Final state after the audit: `npm test` 29/29, `npm run test:forge` 38/38, e2e 32/32, e2e-admin
+9/9, a click-through of all 10 pages at 1440 and 390 with 0 console errors, no 404s and no horizontal scroll, and the
+npm tarball installed and run (read-only commands, fork commands, MCP). The history secret scan is clean, and nothing
+was pushed, published or sent to a live chain. Open item: slop-lint is 85/100 on the in-progress fresco redesign
+(`5133c2f`, another session); re-run it when that redesign is final.
 
 ## Data sources
 
@@ -55,12 +66,15 @@ published, and nothing was sent to a live chain.
 
 ## Owner commands (NOT executed)
 
-GitHub (create the empty repo `corveexyz/corvee` first):
+GitHub (create the empty repo `corveexyz/corvee` first, or let `gh` create it):
 
 ```sh
 cd D:\Claude\launches\2026-12-15-corvee
+git status                      # must be clean on main
+node scripts/secret-scan.mjs --history
 git remote add origin https://github.com/corveexyz/corvee.git
 git push -u origin main
+# or, in one step: gh repo create corveexyz/corvee --public --source . --remote origin --push
 ```
 
 npm (after `npm login` as the package owner):
@@ -68,10 +82,11 @@ npm (after `npm login` as the package owner):
 ```sh
 cd D:\Claude\launches\2026-12-15-corvee\cli
 npm test
+npm pack --dry-run              # 8 files: bin/, lib/, README.md, LICENSE, package.json
 npm publish --access public
 ```
 
 ## Files to read
 
-README.md (run, fork, tests, CLI/MCP, architecture, honest limits), AUDIT-1.md, LARP-AUDIT.md, ART.md, LOG.md
+README.md (run, fork, tests, CLI/MCP, architecture, honest limits), AUDIT-1.md, AUDIT-2.md, LARP-AUDIT.md, ART.md, LOG.md
 (local only), docs/ (forge, gas, Lighthouse, lint, npm pack), shots/.

@@ -188,8 +188,18 @@ const wrap = async (fn) => {
   }
 };
 
+// The fork reads uncached mainnet state at its fork block, and the public RPC prunes old state: a read on a coin that
+// was never pre-warmed can hit pruned state, and that re-forks (wiping every visitor's jobs). So visitors and the
+// market moves only get the pre-warmed demo coins (the same set /api/choices offers).
+export function assertOffered(token) {
+  const k = String(token).toLowerCase();
+  const set = [...(forkState.sweepCoins || []), ...(forkState.dipCoins || [])];
+  if (!set.some((c) => c.token.toLowerCase() === k)) throw new UserError("that coin is not in the demo set on this fork: pick one from /api/choices");
+}
+
 export function postJob(body, from = VISITOR) {
   const v = validatePost(body);
+  if (from === VISITOR && v.token) assertOffered(v.token);
   return serial(() => wrap(async () => {
     const A = abis();
     const d = D();
@@ -209,9 +219,11 @@ export function postJob(body, from = VISITOR) {
       if (await readCall(coin.curve, CURVE, "graduated")) throw new UserError("that coin has graduated: v1 dip buybacks are curve-only");
       const run = await sendTx({ from: WHALE, to: coin.curve, value: parseEther("1"), data: encodeFunctionData({ abi: CURVE, functionName: "buy", args: [parseEther("1"), 0n, WHALE] }) });
       steps.push({ step: "a fork whale buys 1 ETH on the real curve (the run-up the dip will undo)", tx: run.transactionHash, block: Number(run.blockNumber) });
+      // commit the reference price: quote it now, accept at most 1% above (a pump between quote and create reverts)
+      const quoted = await readCall(adapter, A.dip.abi, "priceOf", [coin.curve]);
       const r = await sendTx({
         from, to: adapter, value: parseEther(String(v.budgetEth)),
-        data: encodeFunctionData({ abi: A.dip.abi, functionName: "create", args: [v.token, Math.round(v.dipPct * 100), 1000, v.burn] }),
+        data: encodeFunctionData({ abi: A.dip.abi, functionName: "create", args: [v.token, Math.round(v.dipPct * 100), 1000, v.burn, (quoted * 101n) / 100n] }),
       });
       task = BigInt(decodeLogs(r).find((l) => l.event === "TaskCreated").args.task);
       steps.push({ step: "escrow the buy budget in DipBuybackJob", tx: r.transactionHash, block: Number(r.blockNumber) });
@@ -268,6 +280,7 @@ const FACTORY_ABI = parseAbi([
 ]);
 
 export async function launchOf(token) {
+  assertOffered(addr(token));
   const l = await readCall(PONS_FACTORY(), FACTORY_ABI, "getLaunchedToken", [addr(token)]).catch(() => null);
   if (!l?.exists || /^0x0{40}$/i.test(l.curve)) throw new UserError("that token is not a Pons curve coin");
   return l;

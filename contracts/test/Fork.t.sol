@@ -232,8 +232,9 @@ contract ForkTest is Test {
 
     function _dipTask(uint16 dipBps, bool burn) internal returns (uint256 task, uint256 id) {
         _trade(2 ether); // the price runs up first
+        uint256 quoted = dip.priceOf(curve);
         vm.prank(poster);
-        task = dip.create{value: 0.5 ether}(token, dipBps, 1000, burn);
+        task = dip.create{value: 0.5 ether}(token, dipBps, 1000, burn, quoted * 101 / 100);
         vm.prank(poster);
         id = board.post{value: 0.01 ether}(address(dip), task, deadline);
     }
@@ -305,12 +306,24 @@ contract ForkTest is Test {
     function test_dip_createValidates() public {
         vm.startPrank(poster);
         vm.expectRevert(abi.encodeWithSelector(DipBuybackJob.BudgetTooSmall.selector, 1, 0.001 ether));
-        dip.create{value: 1}(token, 1000, 1000, false);
+        dip.create{value: 1}(token, 1000, 1000, false, type(uint256).max);
         vm.expectRevert(abi.encodeWithSelector(DipBuybackJob.BadDip.selector, 50));
-        dip.create{value: 0.01 ether}(token, 50, 1000, false);
+        dip.create{value: 0.01 ether}(token, 50, 1000, false, type(uint256).max);
         vm.expectRevert(abi.encodeWithSelector(DipBuybackJob.BadSlip.selector, 6000));
-        dip.create{value: 0.01 ether}(token, 1000, 6000, false);
+        dip.create{value: 0.01 ether}(token, 1000, 6000, false, type(uint256).max);
         vm.stopPrank();
+    }
+
+    /// AUDIT 2: someone pumps the curve right before the poster's create lands, to set a high reference price and make
+    /// the dip trigger at once. The poster's committed maxRefPrice makes that create revert, so no budget is escrowed.
+    function test_dip_pumpBeforeCreateReverts() public {
+        uint256 quoted = dip.priceOf(curve);
+        _trade(2 ether); // the pump lands first
+        uint256 pumped = dip.priceOf(curve);
+        assertGt(pumped, quoted * 101 / 100);
+        vm.prank(poster);
+        vm.expectRevert(abi.encodeWithSelector(DipBuybackJob.RefPriceTooHigh.selector, pumped, quoted * 101 / 100));
+        dip.create{value: 0.5 ether}(token, 1000, 1000, false, quoted * 101 / 100);
     }
 
     // ------------------------------------------------------------------ BondSlash (ARRHON on the fork)
