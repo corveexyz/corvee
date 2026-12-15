@@ -26,7 +26,8 @@ function render(html, launched) {
     .replaceAll("{{v}}", version + (launched ? "-l" : "")) // distinct URLs: a cached pre-launch bundle never serves the launched page
     .replaceAll("{{x_url}}", `https://x.com/${brand.x}`)
     .replaceAll("{{gh_url}}", brand.github)
-    .replaceAll("{{tagline}}", brand.tagline);
+    .replaceAll("{{tagline}}", brand.tagline)
+    .replaceAll("{{pq_line}}", brand.pq_line);
 }
 
 function check(file, html, launched) {

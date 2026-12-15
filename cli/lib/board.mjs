@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { createRpc, RpcError } from "./rpc.mjs";
 
 export const DEFAULT_API = "http://127.0.0.1:5510";
-export const SEL = { work: "0x5858d161", check: "0x5f72f450" };
+export const SEL = { work: "0x5858d161", check: "0x5f72f450", workFor: "0xbd361e7c" };
 export const WORKED_TOPIC = "0xb1445b523c0e1d5cb25c5a39df597e798c922147084750e31140a8d7ae51f3c9";
 const CHAIN_ID = 4663;
 
@@ -31,11 +31,41 @@ const ERRORS = {
   "0x510aa5f0": "UnknownJob",
   "0x39e73731": "WorkNotDone: the adapter did not clear the condition",
   "0x6d963f88": "EthTransferFailed",
+  "0x8909baab": "UnknownAccount: no PQ earnings account with that id (corvee register --fork), or it was retired",
 };
-export function explainRevert(e) {
+export function explainRevert(e, extra = {}) {
   const raw = String(e?.data?.data || e?.data || e?.message || e);
   const m = /0x[0-9a-f]{8}/i.exec(/custom error (0x[0-9a-f]{8})/i.exec(raw)?.[1] || raw);
-  return (m && ERRORS[m[0].toLowerCase()]) || raw.slice(0, 160);
+  return (m && (ERRORS[m[0].toLowerCase()] || extra[m[0].toLowerCase()])) || raw.slice(0, 160);
+}
+
+/**
+ * Send one call on the fork (the caller already passed assertLocalFork): estimate first (a revert comes back as words
+ * and nothing is sent), fund the fork-only sender with gas money, send once, wait for the receipt.
+ * Returns { sent: false, why } or { sent: true, ok, tx, block, gasUsed, gasEth, calldataBytes, logs }.
+ */
+export async function sendOnFork({ rpc, from, to, data, tipGwei = 2, errors = {} }) {
+  if (BigInt(await rpc.call("eth_getBalance", [from, "latest"])) < 10n ** 16n) await rpc.call("anvil_setBalance", [from, "0x" + (10n ** 17n).toString(16)]);
+  let gas;
+  try {
+    gas = BigInt(await rpc.call("eth_estimateGas", [{ from, to, data }]));
+  } catch (e) {
+    return { sent: false, why: `refused by the board: ${explainRevert(e, errors)}`, from };
+  }
+  const block = await rpc.call("eth_getBlockByNumber", ["latest", false]);
+  const tip = BigInt(Math.round(tipGwei * 1e9));
+  const maxFee = BigInt(block.baseFeePerGas || "0x0") * 2n + tip;
+  const hash = await rpc.call("eth_sendTransaction", [{
+    from, to, data, gas: "0x" + ((gas * 13n) / 10n).toString(16), maxPriorityFeePerGas: "0x" + tip.toString(16), maxFeePerGas: "0x" + maxFee.toString(16),
+  }]);
+  let r = null;
+  for (let i = 0; i < 300 && !r; i++) {
+    r = await rpc.call("eth_getTransactionReceipt", [hash]);
+    if (!r) await new Promise((t) => setTimeout(t, 100));
+  }
+  if (!r) throw new CliError("no receipt for " + hash);
+  const gasWei = BigInt(r.gasUsed) * BigInt(r.effectiveGasPrice || maxFee);
+  return { sent: true, ok: r.status === "0x1", tx: hash, block: Number(r.blockNumber), gasUsed: Number(r.gasUsed), gasEth: ethStr(gasWei), calldataBytes: (data.length - 2) / 2, logs: r.logs, from };
 }
 
 /** A deterministic fork-only worker address for a label (no key: anvil impersonates it). */
@@ -83,7 +113,7 @@ export async function checkOnFork(rpc, board, id) {
  * Race for job `id` on the fork: check first, send work(id) only when it is workable, wait for the receipt.
  * Returns { sent: false, why } or { sent: true, won, tx, block, gasUsed, gasEth, payoutEth }.
  */
-export async function workOnFork({ base, rpcUrl, id, label = "cli", tipGwei = 2 }) {
+export async function workOnFork({ base, rpcUrl, id, label = "cli", tipGwei = 2, account }) {
   const dep = await api(base, "/api/deployment");
   const rpc = await assertLocalFork(rpcUrl || dep.rpc);
   const from = workerAddress(label);
@@ -91,7 +121,8 @@ export async function workOnFork({ base, rpcUrl, id, label = "cli", tipGwei = 2 
   if (!c.ok) return { sent: false, why: c.why || "NOT_WORKABLE", worker: from };
   // gas money for a fresh fork-only worker (anvil cheat code: exists only on the local fork)
   if (BigInt(await rpc.call("eth_getBalance", [from, "latest"])) < 10n ** 16n) await rpc.call("anvil_setBalance", [from, "0x" + (10n ** 17n).toString(16)]);
-  const data = encodeCall(SEL.work, id);
+  // with a PQ earnings account: workFor(id, account) credits the account instead of paying the sender
+  const data = account ? SEL.workFor + u256(id) + String(account).replace(/^0x/, "").padStart(64, "0") : encodeCall(SEL.work, id);
   let gas;
   try {
     gas = BigInt(await rpc.call("eth_estimateGas", [{ from, to: dep.board, data }]));
@@ -113,5 +144,5 @@ export async function workOnFork({ base, rpcUrl, id, label = "cli", tipGwei = 2 
   const gasWei = BigInt(r.gasUsed) * BigInt(r.effectiveGasPrice || maxFee);
   const worked = r.logs.find((l) => l.topics[0] === WORKED_TOPIC);
   const payout = worked ? BigInt("0x" + worked.data.slice(66, 130)) : 0n;
-  return { sent: true, won: r.status === "0x1", tx: hash, block: Number(r.blockNumber), gasUsed: Number(r.gasUsed), gasEth: ethStr(gasWei), payoutEth: ethStr(payout), worker: from };
+  return { sent: true, won: r.status === "0x1", tx: hash, block: Number(r.blockNumber), gasUsed: Number(r.gasUsed), gasEth: ethStr(gasWei), payoutEth: ethStr(payout), worker: from, ...(account ? { creditedTo: account } : {}) };
 }

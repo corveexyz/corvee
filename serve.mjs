@@ -10,6 +10,7 @@ import { CONFIG, ROOT } from "./server/env.mjs";
 import { startProxy } from "./server/proxy.mjs";
 import { startAnvil, stopAnvil, deploy, forkState } from "./server/fork.mjs";
 import { listJobs, getJob, postJob, cancelJob, simTrade, simDump, simMoveBag, choices, seedSweeps, seedBonds, pickCoins, resetForkCaches, UserError } from "./server/jobs.mjs";
+import { pqRegister, pqEarn, pqAccount, pqWithdraw } from "./server/pq.mjs";
 import { startAgents, stopAgents, resetAgents, raceFeed, leaderboard, AGENTS } from "./server/agents.mjs";
 import { computeWaiting, readWaiting, writeWaiting } from "./server/waiting.mjs";
 import { createAdmin } from "./server/admin.mjs";
@@ -311,6 +312,24 @@ async function api(req, res, url) {
   if (m === "POST" && (mm = /^\/api\/jobs\/(\d+)\/cancel$/.exec(p))) {
     forkReady();
     return json(res, 200, await cancelJob(idOf(mm[1])));
+  }
+  // post-quantum earnings demo (home #pq): the browser signs, a fork-only keeper submits
+  if (m === "POST" && p === "/api/pq/register") {
+    forkReady();
+    return json(res, 200, await pqRegister(await readJson(req)));
+  }
+  if (m === "POST" && p === "/api/pq/earn") {
+    forkReady();
+    if (!simLimit.take("all")) throw new UserError("the market on the fork is busy, try again in a minute", 429);
+    return json(res, 200, await pqEarn(await readJson(req)));
+  }
+  if (m === "GET" && (mm = /^\/api\/pq\/account\/(0x[0-9a-fA-F]{64})$/.exec(p))) {
+    forkReady();
+    return json(res, 200, await pqAccount(mm[1]));
+  }
+  if (m === "POST" && p === "/api/pq/withdraw") {
+    forkReady();
+    return json(res, 200, await pqWithdraw(await readJson(req, 16384)));
   }
   if (m === "POST" && (mm = /^\/api\/sim\/(trade|dump|move-bag)$/.exec(p))) {
     forkReady();

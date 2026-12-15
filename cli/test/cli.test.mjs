@@ -173,7 +173,7 @@ test("mcp handler: initialize, tools/list, tools/call, errors", async () => {
   assert.equal(init.result.serverInfo.name, "corvee");
   assert.equal(await h({ jsonrpc: "2.0", method: "notifications/initialized" }), null);
   const list = await h({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_jobs", "check_workable", "work_job", "post_job"]);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_jobs", "check_workable", "work_job", "post_job", "pq_keygen", "pq_account", "pq_register", "pq_withdraw"]);
   const jobs = await h({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_jobs", arguments: { open_only: true } } });
   assert.equal(JSON.parse(jobs.result.content[0].text).jobs.length, 2);
   const chk = await h({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "check_workable", arguments: { id: 7 } } });

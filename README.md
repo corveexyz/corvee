@@ -58,11 +58,11 @@ node scripts/lighthouse.mjs  # Lighthouse 12 desktop + mobile, docs/lighthouse/s
 node scripts/secret-scan.mjs [--history]
 ```
 
-Forge tests (38): the board pays 98% to the worker and 2% to the reserve in the same transaction; a non-workable job
+Forge tests (64): the board pays 98% to the worker and 2% to the reserve in the same transaction; a non-workable job
 reverts and pays nobody; the second worker gets nothing; an adapter that claims work without doing it is not paid;
 reentry is blocked; cancel returns the escrow once; after the deadline anyone refunds the poster; on mainnet state the
 sweep job is `NOT_OPERATOR`; with the operator role it sweeps a real Pons curve; dip buys on the real curve and sends to
-the poster or burns, and a dip post refuses a reference price pumped above the poster's quote; a bond slash through ARRHON with a committed price floor, and a sandwich below that floor that reverts and pays nobody; the reserve buyback is keeper-only with a non-zero minimum; buyback coins are not swept; and a live recent coin with real fees waiting, swept end to end.
+the poster or burns, and a dip post refuses a reference price pumped above the poster's quote; a bond slash through ARRHON with a committed price floor, and a sandwich below that floor that reverts and pays nobody; the reserve buyback is keeper-only with a non-zero minimum; buyback coins are not swept; and a live recent coin with real fees waiting, swept end to end. The post-quantum suite (`PQ.t.sol`, 23 tests, plus 3 fork tests) covers valid withdraw and cancel signatures, wrong signatures, redirected recipients, replays, reused keys, retired accounts, the ECDSA cancel refused on PQ jobs, unchanged old paths, gas, and a JS-signed vector spent on chain.
 
 ## CLI and MCP
 
@@ -77,6 +77,28 @@ claude mcp add corvee -- node ./cli/bin/corvee.mjs mcp
 
 MCP tools: `list_jobs`, `check_workable` (read-only), `work_job`, `post_job` (local fork only). See
 [cli/README.md](cli/README.md).
+
+## Post-quantum keys (opt-in)
+
+Next to the ECDSA paths, the board takes two hash-based one-time keys (WOTS+ over keccak256, w = 16, 67 chains, 2,144-byte
+signatures; verifier copied from CANARIUM via ARRHON):
+
+- **Earnings key**: `registerAgent(key)` opens an account whose id is that key hash; `workFor(id, account)` credits the
+  bounty to it; `withdrawPQ(account, recipient, nextKey, pubSeed, sig)` pays the balance where the signature says and hands
+  the account to the next key (zero retires it).
+- **Cancel key**: `postPQ(..., cancelKey)`; then `cancel()` reverts `PQKeyRequired` and only `cancelPQ(id, recipient, pubSeed, sig)` refunds.
+
+```
+npx corvee-cli keygen          # ~/.corvee/pq-key.json, 0600, never leaves the machine
+npx corvee-cli register --fork
+npx corvee-cli work 12 --fork --pq
+npx corvee-cli withdraw --fork --to 0xYourAddress
+node scripts/pq-demo.mjs       # API round trip on a running npm start (writes docs/pq-demo.json)
+node scripts/e2e-pq.mjs        # the home demo in Chromium
+```
+
+Not post-quantum: every transaction is still sent by an ECDSA wallet; Pons coins and Robinhood Chain accounts are ECDSA;
+keys are one-time and a lost key file locks the funds. Scheme, sizes and gas: `/docs#pq`. Claims: `LARP-AUDIT.md`.
 
 ## Admin and the launch gate
 

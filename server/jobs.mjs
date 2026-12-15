@@ -170,6 +170,9 @@ async function sweepTask(token, from) {
   return BigInt(ev.args.task);
 }
 
+/** The sweep task for a coin (created once per fork, shared by every sweep job on that coin). */
+export const sweepTaskFor = (token, from) => sweepTask(token, from);
+
 async function postOnBoard(from, adapter, task, bountyEth, minutes) {
   const A = abis();
   const deadline = BigInt((await nowSec()) + minutes * 60);

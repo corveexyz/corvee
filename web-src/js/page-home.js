@@ -7,9 +7,11 @@ import Lenis from "lenis";
 import { $, api, boot, h, reduced, setMsg } from "./lib/core.js";
 import { feedRows, boardRows, leaderboard, copyText, wireCopy, single } from "./lib/race.js";
 import { createField } from "./lib/field.js";
+import { pqDemo } from "./lib/pq.js";
 
 boot();
 wireCopy();
+pqDemo($("[data-pq-demo]"));
 const calm = reduced();
 const sky = null;
 if ($("[data-field]")) createField($("[data-field]"), { reduced: calm });

@@ -1,9 +1,12 @@
 // `corvee mcp`: a Model Context Protocol server on stdio (newline-delimited JSON-RPC 2.0, no dependencies).
-// Tools: list_jobs, check_workable (read-only), work_job and post_job (local fork only). stdout carries protocol
-// messages only; logs go to stderr.
+// Tools: list_jobs, check_workable (read-only), work_job and post_job (local fork only), and the post-quantum earnings
+// account: pq_keygen (local key file, never returned), pq_account (read-only), pq_register and pq_withdraw (local fork
+// only). WOTS+ signing happens in this process: the seed never leaves the machine. stdout carries protocol messages
+// only; logs go to stderr.
 import readline from "node:readline";
 import { createRequire } from "node:module";
 import { api, workOnFork, CliError } from "./board.mjs";
+import { keyPath, keygen, register, accountInfo, withdraw, readKey, KEY_WARNING } from "./pq.mjs";
 
 const VERSION = createRequire(import.meta.url)("../package.json").version;
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -24,7 +27,16 @@ export const TOOLS = [
   {
     name: "work_job",
     description: "Race for a job on the LOCAL FORK only: checks it first, then sends work(id) from a fork-only worker address. If the work happens, the board pays the bounty (minus 2%) in the same transaction. Refuses any RPC that is not a local anvil fork of chain 4663.",
-    inputSchema: { type: "object", properties: { id: { type: "integer", minimum: 0 }, tip_gwei: { type: "number", minimum: 0, maximum: 1000 } }, required: ["id"], additionalProperties: false },
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "integer", minimum: 0 },
+        tip_gwei: { type: "number", minimum: 0, maximum: 1000 },
+        pq: { type: "boolean", description: "credit the bounty to your WOTS+ earnings account (workFor) instead of paying the sender" },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
   {
@@ -46,12 +58,42 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
+  {
+    name: "pq_keygen",
+    description: "Create a post-quantum (WOTS+, hash-based, one-time keys) earnings key in a local key file on this machine. Returns the account id (a key hash) only; the secret seed is never returned or sent anywhere. Refuses to overwrite an existing key file.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "pq_account",
+    description: "Read your WOTS+ earnings account on the board (local fork): balance in ETH, current key nonce, registered or retired. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "pq_register",
+    description: "Register your WOTS+ earnings account on the board, LOCAL FORK only (registerAgent with your key 0 hash).",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "pq_withdraw",
+    description: "Withdraw the whole earnings balance to `to`, LOCAL FORK only. Signs locally with the account's current one-time WOTS+ key and commits the next key (retire=true commits none and closes the account). A key that already signed a different withdrawal is refused.",
+    inputSchema: {
+      type: "object",
+      properties: { to: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" }, retire: { type: "boolean" } },
+      required: ["to"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
 ];
 
 const text = (obj) => ({ content: [{ type: "text", text: typeof obj === "string" ? obj : JSON.stringify(obj, null, 2) }] });
 const slimJob = (j) => ({ id: j.id, kind: j.kind, status: j.status, bounty_eth: j.bountyEth, workable: j.workable, why: j.why, what: j.detail?.what, worker: j.workerLabel, deadline_utc: j.deadlineUtc });
 
-export function createHandler({ base, rpcUrl, label = "mcp" }) {
+export function createHandler({ base, rpcUrl, label = "mcp", keyFile }) {
+  const file = keyPath(keyFile);
   async function callTool(name, a = {}) {
     if (name === "list_jobs") {
       const j = await api(base, "/api/jobs");
@@ -67,8 +109,23 @@ export function createHandler({ base, rpcUrl, label = "mcp" }) {
       if (!Number.isInteger(a.id) || a.id < 0) throw new CliError("id must be a job id");
       const tip = a.tip_gwei ?? 2;
       if (typeof tip !== "number" || !(tip >= 0 && tip <= 1000)) throw new CliError("tip_gwei must be a number from 0 to 1000");
-      const r = await workOnFork({ base, rpcUrl, id: a.id, label, tipGwei: tip });
+      const account = a.pq === true ? readKey(file).account : undefined;
+      const r = await workOnFork({ base, rpcUrl, id: a.id, label, tipGwei: tip, account });
       return text({ network: "local fork", ...r });
+    }
+    if (name === "pq_keygen") {
+      const r = keygen({ file });
+      return text({ key_file: r.file, account: r.account, warning: KEY_WARNING, next: "pq_register, then work_job with pq=true" });
+    }
+    if (name === "pq_account") return text({ network: "local fork", ...(await accountInfo({ base, rpcUrl, file })) });
+    if (name === "pq_register") {
+      const { logs, ...r } = await register({ base, rpcUrl, file, label });
+      void logs;
+      return text({ network: "local fork", ...r });
+    }
+    if (name === "pq_withdraw") {
+      if (typeof a.to !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(a.to)) throw new CliError("to must be a 0x address");
+      return text({ network: "local fork", ...(await withdraw({ base, rpcUrl, file, to: a.to, retire: a.retire === true, label })) });
     }
     if (name === "post_job") {
       const body = { kind: a.kind, token: a.token, bondId: a.bond_id, bounty: a.bounty_eth ?? 0.002, minutes: a.minutes ?? 60, dipPct: a.dip_pct, budget: a.budget_eth };
@@ -93,7 +150,7 @@ export function createHandler({ base, rpcUrl, label = "mcp" }) {
           protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "corvee", version: VERSION },
-          instructions: "Corvee is an on-chain job board for bots on Robinhood Chain (this server talks to a LOCAL FORK). list_jobs, then check_workable, then work_job to race for a bounty. post_job posts new work on the fork.",
+          instructions: "Corvee is an on-chain job board for bots on Robinhood Chain (this server talks to a LOCAL FORK). list_jobs, then check_workable, then work_job to race for a bounty. post_job posts new work on the fork. Optional post-quantum earnings: pq_keygen, pq_register, work_job with pq=true, pq_withdraw (WOTS+ one-time keys signed in this process).",
         });
       }
       case "notifications/initialized":

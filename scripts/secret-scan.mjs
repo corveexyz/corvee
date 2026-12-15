@@ -14,7 +14,9 @@ const PATTERNS = [
   ["Google API key", /AIza[0-9A-Za-z_-]{30,}/g],
   ["GitHub token", /gh[pousr]_[A-Za-z0-9]{30,}/g],
 ];
-const SKIP_FILES = /^(package-lock\.json|docs\/forge-test\.txt|docs\/gas\.txt)$/;
+// pq-vector.json is a public WOTS+ test vector: its seeds are keccak256("corvee js vector seed") and
+// keccak256("corvee js cancel seed"), written in scripts/pq-vector.mjs, so every 32-byte value in it is derivable by anyone
+const SKIP_FILES = /^(package-lock\.json|docs\/forge-test\.txt|docs\/gas\.txt|contracts\/test\/fixtures\/pq-vector\.json)$/;
 // tx hashes, block hashes, event topics and storage slots are public 32-byte values: allow them where they are labelled
 const PUBLIC_CONTEXT = /tx|hash|topic|slot|keccak|selector|bytes32|0x[0-9a-f]{64}\s*\/\/\s*public/i;
 
