@@ -67,6 +67,8 @@ contract SweepFeesJob is ICorveeJob {
         if (task >= _tasks.length) return (false, "UNKNOWN_TASK");
         Task storage t = _tasks[task];
         if (IPonsCurveFees(t.curve).graduated()) return (false, "GRADUATED");
+        // the sweep of a buyback coin runs a buyback with min-out 0 (sandwichable): v1 does not sweep those
+        if (factory.getLaunchedToken(t.token).buybackEnabled) return (false, "BUYBACK_ON");
         uint256 fees = feesWaiting(task);
         if (fees == 0 || fees < t.minFees) return (false, "NO_FEES");
         if (!isOperator()) return (false, "NOT_OPERATOR");
@@ -77,7 +79,7 @@ contract SweepFeesJob is ICorveeJob {
         if (msg.sender != board) revert OnlyBoard();
         Task storage t = _get(task);
         uint256 fees = feesWaiting(task);
-        // minBuybackTokensOut 0: only matters for coins with the Pons buyback switched on (see /docs, honest limits)
+        // minBuybackTokensOut 0 is safe: workable() refuses coins with the Pons buyback switched on
         IPonsCurveFees(t.curve).sweepFees(0);
         emit Swept(task, t.token, fees);
     }

@@ -315,18 +315,32 @@ contract ForkTest is Test {
 
     // ------------------------------------------------------------------ BondSlash (ARRHON on the fork)
 
-    function test_bondSlash_paysWorkerWhenDevSells() public {
+    function _bondSetup() internal returns (ArrhonBond bonds, BondSlashJob slashJob, uint256 bondId, uint256 bag) {
         ArrhonReserve ar = new ArrhonReserve(address(burner));
-        ArrhonBond bonds = new ArrhonBond(address(burner), address(ar));
-        BondSlashJob slashJob = new BondSlashJob(address(board), address(bonds));
-
+        bonds = new ArrhonBond(address(burner), address(ar));
+        slashJob = new BondSlashJob(address(board), address(bonds));
         vm.startPrank(dev);
-        uint256 bag = IPonsCurveFull(curve).buy{value: 0.3 ether}(0.3 ether, 0, dev);
+        bag = IPonsCurveFull(curve).buy{value: 0.3 ether}(0.3 ether, 0, dev);
         IERC20Full(token).approve(curve, type(uint256).max);
-        uint256 bondId = bonds.post{value: 1 ether}(token, bag, uint64(block.timestamp + 7 days));
+        bondId = bonds.post{value: 1 ether}(token, bag, uint64(block.timestamp + 7 days));
         vm.stopPrank();
+    }
+
+    /// tokens per ETH the bond's buy would get right now (eth_call style quote), less 20%
+    function _floor(ArrhonBond bonds, uint256 bondId) internal returns (uint256) {
+        uint256 amount = bonds.getBond(bondId).amount;
+        uint256 snap = vm.snapshotState();
+        vm.deal(address(this), amount);
+        uint256 quote = IPonsCurveFull(curve).buy{value: amount}(amount, 0, address(this));
+        vm.revertToState(snap);
+        return quote * 1e18 / amount * 80 / 100;
+    }
+
+    function test_bondSlash_paysWorkerWhenDevSells() public {
+        (ArrhonBond bonds, BondSlashJob slashJob, uint256 bondId, uint256 bag) = _bondSetup();
+        uint256 task = slashJob.create(bondId, _floor(bonds, bondId));
         vm.prank(poster);
-        uint256 id = board.post{value: 0.01 ether}(address(slashJob), bondId, deadline);
+        uint256 id = board.post{value: 0.01 ether}(address(slashJob), task, deadline);
 
         vm.prank(agentA);
         vm.expectRevert(abi.encodeWithSelector(CorveeBoard.NotWorkable.selector, id, bytes32("NOT_SLASHABLE")));
@@ -337,19 +351,79 @@ contract ForkTest is Test {
         IPonsCurveFull(curve).sell(bag / 4, 0, dev); // the dev moves part of the bag
 
         uint256 deadBefore = IERC20Full(token).balanceOf(DEAD);
+        uint256 floor = slashJob.minBurned(task);
         vm.prank(agentB);
         board.work(id);
-        assertGt(IERC20Full(token).balanceOf(DEAD) - deadBefore, 0, "bond bought and burned");
+        assertGe(IERC20Full(token).balanceOf(DEAD) - deadBefore, floor, "burned at least the committed floor");
         assertEq(uint8(bonds.getBond(bondId).status), uint8(ArrhonBond.Status.Slashed));
         assertEq(agentB.balance, 0.0098 ether);
     }
 
-    function test_bondSlash_unknownBondNotWorkable() public {
+    function test_bondSlash_sandwichBelowFloorRevertsAndPaysNobody() public {
+        (ArrhonBond bonds, BondSlashJob slashJob, uint256 bondId, uint256 bag) = _bondSetup();
+        uint256 task = slashJob.create(bondId, _floor(bonds, bondId));
+        vm.prank(poster);
+        uint256 id = board.post{value: 0.01 ether}(address(slashJob), task, deadline);
+        _pass(600);
+        vm.prank(dev);
+        IPonsCurveFull(curve).sell(bag / 4, 0, dev);
+        // a worker front-runs its own work() with a big buy that pushes the price up
+        vm.prank(trader);
+        IPonsCurveFull(curve).buy{value: 3 ether}(3 ether, 0, trader);
+        vm.prank(trader);
+        vm.expectRevert(); // ArrhonBond -> PonsBurner BurnedTooLittle: the floor holds
+        board.work(id);
+        assertEq(uint8(bonds.getBond(bondId).status), uint8(ArrhonBond.Status.Holding));
+        assertEq(address(board).balance, 0.01 ether, "bounty still in escrow");
+    }
+
+    function test_bondSlash_unknownBondAndZeroFloorRefused() public {
         ArrhonReserve ar = new ArrhonReserve(address(burner));
         ArrhonBond bonds = new ArrhonBond(address(burner), address(ar));
         BondSlashJob slashJob = new BondSlashJob(address(board), address(bonds));
-        (bool ok, bytes32 why) = slashJob.workable(42);
+        vm.expectRevert(abi.encodeWithSelector(BondSlashJob.UnknownBond.selector, 42));
+        slashJob.create(42, 1);
+        vm.expectRevert(BondSlashJob.ZeroFloor.selector);
+        slashJob.create(0, 0);
+        (bool ok, bytes32 why) = slashJob.workable(7);
         assertFalse(ok);
-        assertEq(why, bytes32("UNKNOWN_BOND"));
+        assertEq(why, bytes32("UNKNOWN_TASK"));
+    }
+
+    // ------------------------------------------------------------------ Reserve
+
+    function test_reserve_buybackIsKeeperOnlyWithAFloor() public {
+        vm.deal(address(reserve), 0.5 ether);
+        vm.prank(agentA);
+        vm.expectRevert(Reserve.NotSetter.selector);
+        reserve.buyback(1);
+        reserve.setToken(token); // this test contract deployed the reserve, so it is the setter
+        vm.expectRevert(Reserve.ZeroMinimum.selector);
+        reserve.buyback(0);
+        uint256 deadBefore = IERC20Full(token).balanceOf(DEAD);
+        uint256 burned = reserve.buyback(1);
+        assertEq(IERC20Full(token).balanceOf(DEAD) - deadBefore, burned);
+        assertEq(address(reserve).balance, 0);
+    }
+
+    // ------------------------------------------------------------------ buyback coins are not swept
+
+    function test_sweep_buybackCoinNotWorkable() public {
+        IPonsLaunch f = IPonsLaunch(CURVE_FACTORY);
+        TokenParams memory p = TokenParams(
+            "Corvee Buyback Coin", "CBC", "", "fork test", Socials("", "", "", "", ""), dev, 200, true,
+            f.previewLaunchEconomics(0, address(0)), keccak256("corvee.fork.bb")
+        );
+        uint256 fee = f.launchFee();
+        vm.prank(dev);
+        (address bbToken, address bbCurve) = f.launchToken{value: fee}(p, 0, address(0));
+        _pass(60);
+        _handOperatorToSweep();
+        vm.prank(trader);
+        IPonsCurveFull(bbCurve).buy{value: 1 ether}(1 ether, 0, trader);
+        uint256 task = sweep.create(bbToken, 0);
+        (bool ok, bytes32 why) = sweep.workable(task);
+        assertFalse(ok);
+        assertEq(why, bytes32("BUYBACK_ON"));
     }
 }
