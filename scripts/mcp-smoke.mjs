@@ -43,6 +43,6 @@ console.log(`post_job: #${posted.body.id} ${posted.body.job.what}, workable=${po
 const work = await tool("work_job", { id: posted.body.id });
 console.log(`work_job #${posted.body.id}: sent=${work.body.sent} why=${work.body.why ?? "-"} (a 50% dip has not happened: nothing is sent)`);
 child.stdin.end();
-const ok = init.result.serverInfo.name === "corvee" && list.result.tools.length === 4 && !jobs.isError && posted.body.id >= 0 && work.body.sent === false;
+const ok = init.result.serverInfo.name === "corvee" && list.result.tools.length === 8 && !jobs.isError && posted.body.id >= 0 && work.body.sent === false;
 console.log(ok ? "mcp smoke ok" : "mcp smoke FAILED");
 process.exit(ok ? 0 : 1);

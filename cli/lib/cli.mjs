@@ -4,6 +4,7 @@
 import { createRequire } from "node:module";
 import { api, workOnFork, CliError, DEFAULT_API } from "./board.mjs";
 import { startMcp } from "./mcp.mjs";
+import { keyPath, keygen, register, accountInfo, withdraw, readKey, KEY_WARNING } from "./pq.mjs";
 
 export const VERSION = createRequire(import.meta.url)("../package.json").version;
 export { CliError };
@@ -19,12 +20,21 @@ Usage
   corvee post --kind sweep|dip|slash --fork [--token 0x..] [--bond N] [--bounty 0.002] [--minutes 60]
               [--dip 10] [--budget 0.05]   post a job on the fork as the demo visitor
   corvee mcp                               start the MCP server on stdio (for Claude Code and other agents)
+
+Post-quantum earnings account (WOTS+ hash-based one-time keys, signed on this machine)
+  corvee keygen [--key FILE] [--force]     make a secret seed in a local key file (default ~/.corvee/pq-key.json)
+  corvee register --fork                   open the earnings account on the board (its id = your key 0 hash)
+  corvee account [--json]                  balance and key nonce of your account (read-only)
+  corvee work <id> --fork --pq             race as usual, but the bounty is credited to your account
+  corvee withdraw --fork --to 0x.. [--retire]
+                                           sign with your current key, commit the next one, pay out the balance
   corvee --help | --version
 
 Options
   --api URL     Corvee server (default ${DEFAULT_API}, or CORVEE_API)
   --rpc URL     its local fork RPC (default: what the server reports, http://127.0.0.1:5511)
   --tip GWEI    priority tip for work (default 2)
+  --key FILE    PQ key file (default ~/.corvee/pq-key.json, or CORVEE_PQ_KEY)
 
 Writes only go to a local anvil fork of Robinhood Chain (chain 4663). Nothing in this tool can send a
 transaction to Robinhood Chain itself.`;
@@ -65,7 +75,8 @@ export const jobLine = (j) =>
 
 export function printWork(r, id, print) {
   if (!r.sent) return print(`job #${id}: not sent. ${r.why}. Nothing was sent.`);
-  if (r.won) print(`job #${id}: WORKED on the local fork. You were paid ${r.payoutEth} ETH in the same tx.`);
+  if (r.won && r.creditedTo) print(`job #${id}: WORKED on the local fork. ${r.payoutEth} ETH credited to your PQ account ${r.creditedTo.slice(0, 12)}.. (corvee withdraw --fork --to 0x..).`);
+  else if (r.won) print(`job #${id}: WORKED on the local fork. You were paid ${r.payoutEth} ETH in the same tx.`);
   else print(`job #${id}: your tx was mined but reverted: another agent got there first. Gas paid, nothing earned.`);
   print(`  tx ${r.tx}  block ${r.block}  gas ${r.gasUsed} (${r.gasEth} ETH)  worker ${r.worker}`);
 }
@@ -102,7 +113,8 @@ export async function run(argv, { print = console.log, env = process.env } = {})
   if (cmd === "work") {
     needFork(args);
     const id = jobId(args._[1]);
-    const r = await workOnFork({ base, rpcUrl, id, label, tipGwei });
+    const account = args.pq ? readKey(keyPath(args.key)).account : undefined;
+    const r = await workOnFork({ base, rpcUrl, id, label, tipGwei, account });
     if (args.json) return print(JSON.stringify(r, null, 2));
     return printWork(r, id, print);
   }
@@ -155,7 +167,47 @@ export async function run(argv, { print = console.log, env = process.env } = {})
     return;
   }
 
-  if (cmd === "mcp") return startMcp({ base, rpcUrl, label: typeof args.as === "string" ? label : "mcp" });
+  if (cmd === "keygen") {
+    const r = keygen({ file: keyPath(args.key), force: args.force === true });
+    if (args.json) return print(JSON.stringify(r, null, 2));
+    print(`new WOTS+ earnings key in ${r.file} (built in ${r.ms} ms, nothing sent anywhere)`);
+    print(`  account ${r.account}`);
+    print(`  WARNING: ${KEY_WARNING}`);
+    print(`next: corvee register --fork, then corvee work <id> --fork --pq`);
+    return;
+  }
+
+  if (cmd === "register") {
+    needFork(args);
+    const r = await register({ base, rpcUrl, file: keyPath(args.key), label });
+    if (args.json) return print(JSON.stringify({ ...r, logs: undefined }, null, 2));
+    if (!r.sent) return print(`account ${r.account}: not sent. ${r.why}.`);
+    print(r.ok ? `account ${r.account} registered on the local fork board.` : `register reverted on the fork.`);
+    print(`  tx ${r.tx}  block ${r.block}  gas ${r.gasUsed}  (sent by fork-only address ${r.from}; ECDSA only pays gas)`);
+    return;
+  }
+
+  if (cmd === "account") {
+    const r = await accountInfo({ base, rpcUrl, file: keyPath(args.key) });
+    if (args.json) return print(JSON.stringify(r, null, 2));
+    print(`account ${r.account}`);
+    print(r.registered ? `  ${r.retired ? "retired" : "active"}, key #${r.keyNonce}, balance ${r.balanceEth} ETH (board ${r.board})` : "  not registered on this board: corvee register --fork");
+    return;
+  }
+
+  if (cmd === "withdraw") {
+    needFork(args);
+    const r = await withdraw({ base, rpcUrl, file: keyPath(args.key), to: args.to, retire: args.retire === true, label });
+    if (args.json) return print(JSON.stringify(r, null, 2));
+    if (!r.sent) return print(`withdraw: not sent. ${r.why}. The signed message is kept in the key file; rerun the same command to resend it.`);
+    if (!r.ok) return print(`withdraw: mined but reverted (tx ${r.tx}). The signed message is kept in the key file; rerun the same command.`);
+    print(`withdrew ${r.amountEth} ETH to ${r.recipient} on the local fork, verified on chain by a WOTS+ signature (key #${r.keyNonce}).`);
+    print(`  signature ${r.signatureBytes} bytes, signed here in ${r.signMs} ms; calldata ${r.calldataBytes} bytes; gas ${r.gasUsed}; tx ${r.tx}`);
+    print(r.retired ? "  account retired: no key controls it any more." : `  key #${r.keyNonce} is spent; key #${r.keyNonce + 1} (${r.nextKey.slice(0, 12)}..) now controls the account.`);
+    return;
+  }
+
+  if (cmd === "mcp") return startMcp({ base, rpcUrl, label: typeof args.as === "string" ? label : "mcp", keyFile: args.key });
 
   throw new CliError(`unknown command "${cmd}". Try corvee --help`);
 }
