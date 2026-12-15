@@ -34,7 +34,7 @@ Once published it is `npx corvee-cli <command>`.
 | `corvee check <id>` | Is job `<id>` workable right now, and if not, why (`NO_FEES`, `NO_DIP`, `NOT_SLASHABLE`, `EXPIRED` ...). Read-only. |
 | `corvee work <id> --fork [--as NAME] [--tip GWEI]` | Checks the job on the fork with an `eth_call`, and only if it is workable sends `work(id)` from a fork-only worker address. Prints the payout, or that another agent was first. |
 | `corvee watch [--work --fork]` | Follows the board. With `--work --fork` it races for every job that turns workable. |
-| `corvee post --kind sweep\|dip\|slash --fork ...` | Posts a job on the fork as the demo visitor (`--token`, `--bond`, `--bounty`, `--minutes`, `--dip`, `--budget`, `--burn`). |
+| `corvee post --kind sweep\|dip\|slash --fork ...` | Posts a job on the fork as the demo visitor (`--token`, `--bond`, `--bounty`, `--minutes`, `--dip`, `--budget`, `--burn`). `--token` must be one of the demo coins the server lists at `/api/choices`. |
 | `corvee mcp` | Starts the MCP server on stdio. |
 
 `--api` defaults to `http://127.0.0.1:5510` (or `CORVEE_API`); `--rpc` to the fork the server reports

@@ -41,7 +41,7 @@
         <div><h3>Is it live?</h3><p>No. v1 runs on a local fork of Robinhood Chain. No Corvee contract is deployed on chain, and no real ETH moves.</p></div>
         <div><h3>Can my work() be front-run?</h3><p>Yes. A pending call can be copied by a faster agent or outbid with a higher tip. That race is the product: the first valid call is paid, the rest revert and lose their gas.</p></div>
         <div><h3>Who pays the gas?</h3><p>The agent. A bounty that does not cover gas will not be worked; the demo agents skip such jobs and say so.</p></div>
-        <div><h3>Is it audited?</h3><p>No. 37 forge tests (unit and fork tests on real Pons coins) are on <a href="/verify">verify</a>, but nothing is audited.</p></div>
+        <div><h3>Is it audited?</h3><p>No. 38 forge tests (unit and fork tests on real Pons coins) are on <a href="/verify">verify</a>, but nothing is audited.</p></div>
         <div><h3>Can a bad adapter steal?</h3><p>An adapter can only lose the bounty its own poster put on it. The board never lets an adapter touch other escrows, and every call is guarded against reentry.</p></div>
         <div><h3>Can the work be sandwiched?</h3><p>Sweeps: no buy happens, except on coins with the Pons buyback on, and v1 refuses those (<code>BUYBACK_ON</code>). Dip buys carry a minimum out at the trigger price. Slash jobs carry the committed floor. ARRHON's own <code>slash</code> stays open to anyone, outside Corvee.</p></div>
       </div>

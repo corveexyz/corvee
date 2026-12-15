@@ -1,4 +1,4 @@
-// Read-only JSON-RPC proxy to Robinhood Chain mainnet on 127.0.0.1:5502. anvil forks through it, so the fork can
+// Read-only JSON-RPC proxy to Robinhood Chain mainnet on 127.0.0.1:5512. anvil forks through it, so the fork can
 // read live state but nothing can be sent upstream: only an allowlist of read methods passes, everything else
 // gets a JSON-RPC error. Batches are checked item by item.
 import http from "node:http";

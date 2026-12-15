@@ -9,10 +9,10 @@ import path from "node:path";
 import { encodeFunctionResult, parseAbi } from "viem";
 import { filterRpcBody, READ_METHODS } from "../server/proxy.mjs";
 import { createAdmin, validateConfig, DEFAULT_CONFIG } from "../server/admin.mjs";
-import { validatePost, UserError } from "../server/jobs.mjs";
+import { validatePost, UserError, assertOffered } from "../server/jobs.mjs";
 import { createLimiter } from "../server/limit.mjs";
 import { readFees, MULTICALL3, SEL } from "../server/waiting.mjs";
-import { reason } from "../server/fork.mjs";
+import { reason, forkState } from "../server/fork.mjs";
 import { CONFIG } from "../server/env.mjs";
 
 test("proxy: read methods pass, every send/sign/cheat method is refused", () => {
@@ -153,4 +153,17 @@ test("admin: logout revokes the session server-side", () => {
   admin.logout(`theme=dark; ${cookie}`); // not the first cookie in the header
   assert.equal(admin.valid(cookie), false, "a copied cookie dies with the logout");
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("visitor coins: only the pre-warmed demo set (a cold coin could hit pruned state and force a re-fork)", () => {
+  const warm = "0x1111111111111111111111111111111111111111";
+  const saved = [forkState.sweepCoins, forkState.dipCoins];
+  forkState.sweepCoins = [{ token: warm }];
+  forkState.dipCoins = [];
+  try {
+    assert.doesNotThrow(() => assertOffered(warm.toUpperCase().replace("0X", "0x")));
+    assert.throws(() => assertOffered("0x2222222222222222222222222222222222222222"), UserError);
+  } finally {
+    [forkState.sweepCoins, forkState.dipCoins] = saved;
+  }
 });
