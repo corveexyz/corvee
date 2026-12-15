@@ -13,5 +13,19 @@
   "pons": "",
   "github": "https://github.com/corveexyz/corvee",
   "fee": "2% of every bounty paid goes to the reserve that buys back $CORVEE (planned until the contracts are live)",
-  "palette": { "bg": "#0d0d0b", "fg": "#ecebe4", "dim": "#8e8d86", "accent_rare": "#c8ff2e" }
+  "palette": {
+    "bg": "#05070c",
+    "bg_2": "#0a0e17",
+    "fg": "#f2efe9",
+    "dim": "#9a978f",
+    "accent_rare": "#c8ff2e",
+    "glow": "#e8a64a",
+    "night": "#1b2a4a"
+  },
+  "fonts": {
+    "display": "Instrument Serif (self-hosted as Corvee Serif)",
+    "sans": "Hanken Grotesk",
+    "mono": "JetBrains Mono"
+  },
+  "npm": "corvee-cli"
 }
