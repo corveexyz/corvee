@@ -65,8 +65,13 @@ ok("dip job won by a demo agent", Boolean(won), won ? `${won.winner}, ${won.atte
 
 await page.click('[data-kind="slash"]');
 await page.waitForFunction(() => document.querySelector("#f-bond option")?.value !== "", null, { timeout: 30_000 });
+// a bond that still holds (a previous run may have slashed the first one)
+const holding = await page.$$eval("#f-bond option", (os) => os.find((o) => /holding/.test(o.textContent))?.value);
+ok("a holding ARRHON bond is offered", holding !== undefined);
+if (holding === undefined) { await browser.close(); process.exit(1); }
+await page.selectOption("#f-bond", holding);
 await page.click("[data-post] button[type=submit]");
-await page.waitForFunction(() => /posted|refused|must|error/i.test(document.querySelector("[data-msg]").textContent), null, { timeout: 60_000 });
+await page.waitForFunction(() => /posted|refused|must|error|nothing left/i.test(document.querySelector("[data-msg]").textContent), null, { timeout: 60_000 });
 id = await lastPostedId();
 ok("slash job posted", Number.isInteger(id), await text("[data-msg]"));
 await page.click('[data-sim="move-bag"]');
@@ -75,14 +80,19 @@ ok("market: dev moves the bag", /moved/.test(await text("[data-sim-msg]")), awai
 won = await waitWon(id);
 ok("slash job won by a demo agent", Boolean(won), won ? `${won.winner}, ${won.attempts.map((a) => `${a.key} ${a.result}`).join(", ")}` : "");
 
-// 3. cancel an own job that can never be worked (a second slash job on the already slashed bond)
+// 3. a slashed bond is refused, then cancel an own job that will not be worked soon (a dip job waiting for -80%)
 await page.click("[data-post] button[type=submit]");
-await page.waitForFunction(() => /posted|refused|must|error/i.test(document.querySelector("[data-msg]").textContent), null, { timeout: 60_000 });
+await page.waitForFunction(() => /nothing left|posted/i.test(document.querySelector("[data-msg]").textContent), null, { timeout: 60_000 });
+ok("a second slash job on the slashed bond is refused", /nothing left to slash/.test(await text("[data-msg]")), await text("[data-msg]"));
+await page.click('[data-kind="dip"]');
+await page.fill("#f-dip", "80");
+await page.click("[data-post] button[type=submit]");
+await page.waitForFunction(() => /Job #\d+ posted.*80%|refused|must|error/i.test(document.querySelector("[data-msg]").textContent), null, { timeout: 90_000 });
 id = await lastPostedId();
 await page.waitForSelector("[data-board] button.copy", { timeout: 15_000 });
 await page.locator("[data-board] button.copy").first().click();
 await page.waitForFunction(() => /cancelled|refused|error/i.test(document.querySelector("[data-board-msg]").textContent), null, { timeout: 60_000 });
-ok("cancel returns the bounty", /bounty .* back to the poster/.test(await text("[data-board-msg]")), await text("[data-board-msg]"));
+ok("cancel returns the bounty and the dip budget", /bounty .* back to the poster.*buy budget .* back to the poster/.test(await text("[data-board-msg]")), await text("[data-board-msg]"));
 
 // 4. bad input is refused with a reason
 const bad = await page.request.post(SITE + "/api/jobs", { data: { kind: "sweep", token: "0x1234" } });
@@ -92,7 +102,7 @@ ok("API refuses cross-origin writes", cross.status() === 403);
 
 // 5. jobs / status / verify / admin
 await page.goto(SITE + "/jobs");
-await page.waitForFunction(() => /jobs, \d+ open/.test(document.querySelector("[data-totals]").textContent), null, { timeout: 30_000 });
+await page.waitForFunction(() => /listed\): \d+ open/.test(document.querySelector("[data-totals]").textContent), null, { timeout: 30_000 });
 ok("jobs board totals", true, await text("[data-totals]"));
 await page.goto(SITE + "/status");
 await page.waitForFunction(() => document.querySelectorAll("[data-status-rows] tr").length >= 6, null, { timeout: 30_000 });

@@ -29,7 +29,7 @@ export function boardRows(jobs, { limit = 6, actions } = {}) {
   return jobs.slice(0, limit).map((j) => h("tr", {},
     h("td", { class: "num" }, `#${j.id}`, h("span", { class: "sub" }, KIND[j.kind] || j.kind)),
     h("td", {}, j.detail?.what || "", h("span", { class: "sub" },
-      j.workerLabel ? `worked by ${j.workerLabel}` : j.kind === "sweep" ? `fees waiting ${j.detail?.feesWaitingEth ?? "?"} ETH` : j.kind === "dip" && j.detail?.priceVsRefPct !== null ? `price ${j.detail.priceVsRefPct}% vs reference, trigger ${j.detail.triggerVsRefPct}%` : `posted by ${j.posterLabel || short(j.poster)}`)),
+      j.workerLabel ? `worked by ${j.workerLabel}` : j.kind === "sweep" ? `fees waiting ${j.detail?.feesWaitingEth ?? "?"} ETH` : j.kind === "dip" && typeof j.detail?.priceVsRefPct === "number" ? `price ${j.detail.priceVsRefPct}% vs reference, trigger ${j.detail.triggerVsRefPct}%` : `posted by ${j.posterLabel || short(j.poster)}`)),
     h("td", { class: "num" }, `${j.bountyEth} ETH`),
     h("td", {}, stateCell(j), actions ? actions(j) : null)));
 }
@@ -40,8 +40,18 @@ export function leaderboard(agents) {
     h("span", { class: "num" }, `${a.wins} won`),
     h("span", { class: "num dim" }, a.style),
     h("span", { class: "num" }, `net ${a.netEth} ETH`),
-    h("span", { class: "num dim" }, `${a.losses} lost, ${a.skipped} too late`),
+    h("span", { class: "num dim" }, `${a.losses} lost, ${a.skipped} skipped`),
     h("span", { class: "num dim" }, `gas ${a.gasEth}`)));
+}
+
+/** Wraps a poller so a slow response never stacks a second request on top of it. */
+export function single(fn) {
+  let busy = false;
+  return async () => {
+    if (busy || document.hidden) return;
+    busy = true;
+    try { await fn(); } finally { busy = false; }
+  };
 }
 
 export async function copyText(text, btn) {

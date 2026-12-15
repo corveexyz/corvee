@@ -33,6 +33,7 @@
       <dl class="kv mt-20">
         <dt>NO_FEES</dt><dd>Sweep: the curve holds no fees right now (or fewer than the task's minimum).</dd>
         <dt>NOT_OPERATOR</dt><dd>Sweep: Pons has not pointed its fee-sweep role at the Corvee adapter. True on mainnet today; on the fork it has.</dd>
+        <dt>BUYBACK_ON</dt><dd>Sweep: the coin has the Pons buyback on, and its sweep would buy with no minimum out. v1 does not sweep those.</dd>
         <dt>NO_DIP</dt><dd>Dip buyback: the curve price is above the trigger.</dd>
         <dt>NOT_SLASHABLE</dt><dd>Bond slash: the dev still holds the pledged bag, or the bond is past its unlock date.</dd>
         <dt>GRADUATED</dt><dd>The coin left its curve for the Uniswap v4 pool; v1 sweep and dip jobs are curve-only.</dd>

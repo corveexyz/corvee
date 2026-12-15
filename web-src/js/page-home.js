@@ -1,7 +1,7 @@
 // Home: live block + fees waiting (mainnet, read-only), the race feed and board from the fork, the try-it run, the
 // hero sky (flashes a node when a real job is worked on the fork) and the finale field.
 import { $, api, boot, h, reduced, setMsg } from "./lib/core.js";
-import { feedRows, boardRows, leaderboard, copyText, wireCopy } from "./lib/race.js";
+import { feedRows, boardRows, leaderboard, copyText, wireCopy, single } from "./lib/race.js";
 import { createSky } from "./lib/sky.js";
 import { createField } from "./lib/field.js";
 
@@ -83,8 +83,14 @@ $("[data-run]")?.addEventListener("click", async (ev) => {
   try {
     setMsg(msg, "Picking a real coin with fees waiting.");
     const c = await api("/api/choices");
-    const coin = c.sweep[0];
-    if (!coin) throw new Error("No curve coin with fees waiting on the fork right now. Try /app for the other jobs.");
+    let coin = c.sweep.find((x) => x.hasFees);
+    if (!coin && c.sweep[0]) {
+      // every demo coin was swept already: a fork whale trades first, so fees build up again
+      setMsg(msg, `Fees on the demo coins were already swept. A fork whale trades ${c.sweep[0].symbol} to build new fees.`);
+      const t = await api("/api/sim/trade", { token: c.sweep[0].token });
+      coin = { ...c.sweep[0], feesWaitingEth: t.feesAfterEth };
+    }
+    if (!coin) throw new Error("No demo coin is readable on the fork right now. Try /app for the other jobs.");
     setMsg(msg, `Posting a sweep job on $${coin.symbol}.`);
     const r = await api("/api/jobs", { kind: "sweep", token: coin.token, bounty: 0.002, minutes: 30 });
     step("post", `job #${r.id} on $${coin.symbol}, ${coin.feesWaitingEth} ETH of fees waiting, tx ${r.steps.at(-1).tx.slice(0, 12)}…`);
@@ -117,6 +123,6 @@ $("[data-run]")?.addEventListener("click", async (ev) => {
 chain();
 feed();
 board();
-setInterval(() => !document.hidden && feed(), 2500);
-setInterval(() => !document.hidden && board(), 8000);
-setInterval(() => !document.hidden && chain(), 15000);
+setInterval(single(feed), 2500);
+setInterval(single(board), 8000);
+setInterval(single(chain), 15000);

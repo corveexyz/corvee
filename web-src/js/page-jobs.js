@@ -1,13 +1,13 @@
 // /jobs: the full board and the demo leaderboard, refreshed every 4 s while visible.
 import { $, api, boot, h } from "./lib/core.js";
-import { boardRows, leaderboard } from "./lib/race.js";
+import { boardRows, leaderboard, single } from "./lib/race.js";
 
 boot();
 async function load() {
   try {
     const [j, a] = await Promise.all([api("/api/jobs"), api("/api/agents")]);
     const t = j.totals;
-    $("[data-totals]").textContent = `${j.network}: ${t.count} jobs, ${t.open} open (${t.workable} workable now), ${t.worked} worked, ${t.cancelled} cancelled, ${t.expired} expired. Board ${j.board}. Reserve ${j.reserveEth} ETH.`;
+    $("[data-totals]").textContent = `${j.network}: ${t.count} jobs (newest ${t.listed} listed): ${t.open} open (${t.workable} workable now), ${t.worked} worked, ${t.cancelled} cancelled, ${t.expired} expired. Board ${j.board}. Reserve ${j.reserveEth} ETH.`;
     $("[data-board]").replaceChildren(...boardRows(j.jobs, { limit: 120 }));
     $("[data-lb]").replaceChildren(...leaderboard(a.agents));
   } catch (e) {
@@ -16,4 +16,4 @@ async function load() {
   }
 }
 load();
-setInterval(() => !document.hidden && load(), 4000);
+setInterval(single(load), 4000);

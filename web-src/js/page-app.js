@@ -1,6 +1,6 @@
 // /app: post a job on the fork as the visitor, move the market (fork only), watch the race, cancel your own jobs.
 import { $, $$, api, boot, h, setMsg, explain } from "./lib/core.js";
-import { feedRows, boardRows, leaderboard } from "./lib/race.js";
+import { feedRows, boardRows, leaderboard, single } from "./lib/race.js";
 
 boot();
 const form = $("[data-post]");
@@ -87,13 +87,15 @@ $$("[data-sim]").forEach((b) => b.addEventListener("click", async () => {
 const cancelBtn = (j) => {
   if (j.posterLabel !== "you (visitor)" || (j.status !== "open" && j.status !== "expired")) return null;
   return h("button", { class: "copy", type: "button", onclick: async (ev) => {
-    ev.currentTarget.disabled = true;
+    const btn = ev.currentTarget;
+    btn.disabled = true;
     try {
       const r = await api(`/api/jobs/${j.id}/cancel`, {});
       setMsg($("[data-board-msg]"), `Job #${j.id} cancelled: ${r.steps.map((s) => s.step).join(", ")}.`);
       refresh();
     } catch (e) {
       setMsg($("[data-board-msg]"), explain(e), true);
+      btn.disabled = false;
     }
   } }, "Cancel");
 };
@@ -104,6 +106,7 @@ async function refresh() {
     $("[data-feed]").replaceChildren(...feedRows(f.feed, 10));
     $("[data-board]").replaceChildren(...boardRows(j.jobs, { limit: 30, actions: cancelBtn }));
     $("[data-lb]").replaceChildren(...leaderboard(a.agents));
+    if (j.fork) $("[data-epoch]").textContent = `Fork epoch ${j.fork.epoch}: forked from mainnet block ${j.fork.forkBlock} at ${(j.fork.forkedAt || "").slice(11, 16)} UTC. The public RPC only keeps recent state, so the fork restarts from the latest block when that state is gone (jobs on the old fork go with it).`;
   } catch (e) {
     $("[data-feed]").replaceChildren(h("p", { class: "empty" }, e.message));
   }
@@ -112,5 +115,5 @@ async function refresh() {
 setKind("sweep");
 loadChoices();
 refresh();
-setInterval(() => !document.hidden && refresh(), 2500);
+setInterval(single(refresh), 2500);
 if (location.hash === "#post") $("#f-token")?.focus({ preventScroll: true });
