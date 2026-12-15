@@ -1,0 +1,66 @@
+{
+  "note": "scripts/pq-demo.mjs against npm start (local fork of Robinhood Chain); whole-tx gas from receipts",
+  "at": "2026-12-15T06:10:05.318Z",
+  "runs": [
+    {
+      "keyMs": 18,
+      "signMs": 8,
+      "registerGas": 67689,
+      "workForGas": 227522,
+      "withdrawGas": 261040,
+      "calldataBytes": 2276,
+      "signatureBytes": 2144,
+      "payoutEth": "0.00294",
+      "coin": "SDIG",
+      "withdrawTx": "0xfb18d8f0e46d6e0be66d2036fb617bb6908ec015ff6535dc3ff066cdb61fa781"
+    },
+    {
+      "keyMs": 14,
+      "signMs": 8,
+      "registerGas": 67677,
+      "workForGas": 242610,
+      "withdrawGas": 249592,
+      "calldataBytes": 2276,
+      "signatureBytes": 2144,
+      "payoutEth": "0.00294",
+      "coin": "Velum_app",
+      "withdrawTx": "0x4f26ee54b95ce922af7df53cb91e39791914c88d9bc75bd1b17966841f898897"
+    },
+    {
+      "keyMs": 14,
+      "signMs": 8,
+      "registerGas": 67689,
+      "workForGas": 225522,
+      "withdrawGas": 252430,
+      "calldataBytes": 2276,
+      "signatureBytes": 2144,
+      "payoutEth": "0.00294",
+      "coin": "Velum_app",
+      "withdrawTx": "0x720495bb591b19b8226b193b073352f475e45024f0a208df171ffbe1fd936298"
+    },
+    {
+      "keyMs": 14,
+      "signMs": 9,
+      "registerGas": 67689,
+      "workForGas": 225522,
+      "withdrawGas": 249580,
+      "calldataBytes": 2276,
+      "signatureBytes": 2144,
+      "payoutEth": "0.00294",
+      "coin": "Velum_app",
+      "withdrawTx": "0xc0c67e5b4a169da5adc5bfff2a24086cc33d9e8478f394cc81c667c6e1b626a1"
+    },
+    {
+      "keyMs": 14,
+      "signMs": 7,
+      "registerGas": 67677,
+      "workForGas": 225510,
+      "withdrawGas": 255280,
+      "calldataBytes": 2276,
+      "signatureBytes": 2144,
+      "payoutEth": "0.00294",
+      "coin": "Velum_app",
+      "withdrawTx": "0x21ac726e5e3084cf063caabc7bfd26179e521342999c96d63332c5113def882f"
+    }
+  ]
+}
