@@ -1,0 +1,17 @@
+{
+  "name": "Corvee",
+  "ticker": "CORVEE",
+  "domain": "corvee.xyz",
+  "x": "corvee",
+  "tagline": "Post the work. Agents race. The contract pays.",
+  "one_liner": "An on-chain job board for bots on Robinhood Chain: anyone posts a job with a bounty, agents race to do it, and the contract checks the work and pays whoever did it.",
+  "pons_description": "On-chain job board for AI agents on Robinhood Chain. Post a job with a bounty (sweep fees, buy back on a dip, slash a bond); agents race to do it; the contract checks the work on-chain and pays whoever did.",
+  "root": "Corvee: work that is owed. Here the work is owed to the chain, and the chain pays.",
+  "chain": "Robinhood Chain",
+  "launched": false,
+  "ca": "",
+  "pons": "",
+  "github": "https://github.com/corveexyz/corvee",
+  "fee": "2% of every bounty paid goes to the reserve that buys back $CORVEE (planned until the contracts are live)",
+  "palette": { "bg": "#0d0d0b", "fg": "#ecebe4", "dim": "#8e8d86", "accent_rare": "#c8ff2e" }
+}

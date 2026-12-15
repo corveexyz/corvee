@@ -1,0 +1,46 @@
+# dependencies and builds
+node_modules/
+web/
+web-launched/
+web.next/
+web-launched.next/
+web.old/
+web-launched.old/
+contracts/out/
+contracts/cache/
+contracts/lib/
+cli/*.tgz
+*.tgz
+
+# secrets and local admin state (ADMIN_HASH / SESSION_SECRET live in .env)
+.env
+.env.*
+!.env.example
+ADMIN-PASSWORD.txt
+data/config.json
+
+# runtime data: caches, anvil state, logs
+data/
+cache/
+out/
+*.log
+anvil-state*
+*.anvil.json
+
+# local tooling and scratch
+.scratch/
+art-src/
+shots/_*
+.DS_Store
+Thumbs.db
+
+# internal build notes and third-party design references (kept locally, not published)
+ref/
+BRIEF.md
+BRIEF-V2.md
+AUDIT2-BRIEF.md
+LOG.md
+run-build.cmd
+run-build.log
+shots/vs-nulith/
+docs/lighthouse/*.json

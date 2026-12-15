@@ -1,0 +1,31 @@
+{
+  "name": "corvee-site",
+  "version": "0.1.0",
+  "description": "Corvee: an open job board for bots on Robinhood Chain. Contracts, local fork backend with racing demo agents, live Pons data and the website.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node serve.mjs",
+    "build": "node scripts/build-web.mjs",
+    "admin-hash": "node scripts/admin-hash.mjs",
+    "test": "node --test test/*.test.mjs cli/test/*.test.mjs",
+    "test:forge": "node scripts/forge-test.mjs",
+    "shots": "node scripts/shots.mjs"
+  },
+  "dependencies": {
+    "viem": "^2.21.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "esbuild": "^0.24.2",
+    "playwright-core": "1.49.1",
+    "sharp": "^0.33.5",
+    "three": "^0.170.0"
+  }
+}
