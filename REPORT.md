@@ -90,3 +90,13 @@ npm publish --access public
 
 README.md (run, fork, tests, CLI/MCP, architecture, honest limits), AUDIT-1.md, AUDIT-2.md, LARP-AUDIT.md, ART.md, LOG.md
 (local only), docs/ (forge, gas, Lighthouse, lint, npm pack), shots/.
+
+## Post-quantum layer (BRIEF-PQ, 15 Dec 2026)
+
+Opt-in WOTS+ (hash-based, one-time) keys on CorveeBoard: agent earnings accounts (`registerAgent`, `workFor`,
+`withdrawPQ` committing the next key) and job cancel keys (`postPQ`, `cancelPQ`); old ECDSA paths unchanged. CLI
+`keygen / register / account / work --pq / withdraw --fork` and 4 MCP tools sign locally (key file `~/.corvee/pq-key.json`,
+0600). Home section #pq with a live browser-signed demo on the fork, `/docs#pq`, `brand.json` `pq_line`, LARP-AUDIT rows.
+Evidence: forge 64/64 (live coin MOONR), npm test 40/40, e2e 32/32, e2e-pq 16/16 in Chromium, CLI + MCP smoke on the
+fork, slop-lint 100 on all 10 pages. Not post-quantum: transactions, Pons coins and Robinhood Chain accounts stay ECDSA.
+Nothing deployed, pushed, published or sent to a live chain.

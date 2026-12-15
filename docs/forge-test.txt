@@ -1,77 +1,138 @@
-# forge test, 2026-12-15T04:59:28.742Z
+# forge test, 2026-12-15T06:39:36.965Z
 # fork: https://rpc.mainnet.chain.robinhood.com (latest block, local fork in forge)
-# live coin for test_realCoinWithFeesWaiting_sweepJob: CRYPT 0x1f469d74c267d1a8237f7a5a9e2e8bfbb600f704 (curve 0x300cf694898df3166b9ee224e2521fd5ad7d46a5, 1339200000000000 wei of fees waiting)
+# live coin for test_realCoinWithFeesWaiting_sweepJob: MOONR 0xcfa5ed0067adc0a00011cb0e5711338203348fd8 (curve 0x2c2f94b8a44195969a1c1576bb8c715abd604d3a, 229296523868408 wei of fees waiting)
 No files changed, compilation skipped
 
-Ran 15 tests for test/Unit.t.sol:UnitTest
-[PASS] testFuzz_feeSplit(uint96) (runs: 256, μ: 328811, ~: 328811)
-[PASS] test_cancel_returnsEscrowToPoster() (gas: 322398)
-[PASS] test_cancel_strangerOnlyAfterDeadline_refundGoesToPoster() (gas: 248377)
-[PASS] test_cancel_workedJobReverts() (gas: 357409)
-[PASS] test_check_neverRevertsForKnownJob() (gas: 360022)
-[PASS] test_onlyBoardMayCallAdapterWork() (gas: 78513)
-[PASS] test_post_escrowsBounty() (gas: 199930)
-[PASS] test_post_rejectsSmallBountyBadDeadlineAndEoaAdapter() (gas: 165505)
-[PASS] test_work_adapterThatDoesNothingIsNotPaid() (gas: 334526)
-[PASS] test_work_afterDeadlineReverts() (gas: 254483)
-[PASS] test_work_notWorkableRevertsAndPaysNobody() (gas: 211438)
-[PASS] test_work_paysWorker98AndReserve2InSameTx() (gas: 350302)
-[PASS] test_work_reentryIsBlocked() (gas: 797188)
-[PASS] test_work_secondWorkerGetsNothing() (gas: 358899)
-[PASS] test_work_workerThatRejectsEthReverts() (gas: 471108)
-Suite result: ok. 15 passed; 0 failed; 0 skipped; finished in 14.97ms (28.93ms CPU time)
-
-Ran 23 tests for test/Fork.t.sol:ForkTest
-[PASS] test_bondSlash_paysWorkerWhenDevSells() (gas: 3691259)
-[PASS] test_bondSlash_sandwichBelowFloorRevertsAndPaysNobody() (gas: 3637753)
-[PASS] test_bondSlash_unknownBondAndZeroFloorRefused() (gas: 2478227)
-[PASS] test_dip_burnModeSendsTokensToDead() (gas: 1003826)
-[PASS] test_dip_createValidates() (gas: 123940)
-[PASS] test_dip_notWorkableUntilPriceDips() (gas: 680539)
-[PASS] test_dip_ownerCancelReturnsBudget() (gas: 627756)
-[PASS] test_dip_pumpBeforeCreateReverts() (gas: 296569)
-[PASS] test_dip_strangerCannotCancelOrWorkDirectly() (gas: 797379)
-[PASS] test_dip_workBuysOnRealCurveSendsTokensToPoster() (gas: 1090461)
-[PASS] test_realCoinWithFeesWaiting_sweepJob() (gas: 572324)
+Ran 23 tests for test/PQ.t.sol:PQTest
+[PASS] test_cancelPQ_afterDeadlineStillNeedsKey() (gas: 1459161)
+[PASS] test_cancelPQ_onEcdsaJobReverts() (gas: 261503)
+[PASS] test_cancelPQ_replayAndWorkedJobRevert() (gas: 2971928)
+[PASS] test_cancelPQ_validSignatureRefundsRecipient() (gas: 1485970)
+[PASS] test_cancelPQ_wrongSignatureOrRecipientReverts() (gas: 1626921)
+[PASS] test_cancel_ecdsaPathRefusedForPQJob() (gas: 900455)
+[PASS] test_gas_pq() (gas: 5517712)
 Logs:
-  real fees swept (wei): 1339200000000000
+  gas registerAgent 72843
+  gas workFor (first credit, flag adapter) 140442
+  gas work (same adapter, for comparison) 95638
+  gas withdrawPQ 284506
+  gas postPQ 192349
+  gas cancelPQ 217275
+  signature bytes 2144
+
+[PASS] test_jsSignerVectorVerifiesOnChain() (gas: 5005538)
+[PASS] test_oldPaths_unchanged() (gas: 561626)
+[PASS] test_postPQ_storesCancelKey() (gas: 1880829)
+[PASS] test_registerAgent_storesKeyAsAccountId() (gas: 1627221)
+[PASS] test_registerAgent_zeroOrUsedKeyReverts() (gas: 754187)
+[PASS] test_withdrawPQ_otherChainOrBoardDigestDiffers() (gas: 3719034)
+[PASS] test_withdrawPQ_redirectedRecipientOrNextKeyReverts() (gas: 3192232)
+[PASS] test_withdrawPQ_replayReverts() (gas: 3261456)
+[PASS] test_withdrawPQ_reusedNextKeyReverts() (gas: 1289624)
+[PASS] test_withdrawPQ_validSignaturePaysRecipientAndCommitsNextKey() (gas: 5593828)
+[PASS] test_withdrawPQ_wrongSignatureReverts() (gas: 3471626)
+[PASS] test_withdrawPQ_zeroNextKeyRetiresAccount() (gas: 1920603)
+[PASS] test_withdrawPQ_zeroRecipientAndUnknownAccountRevert() (gas: 1273193)
+[PASS] test_workFor_creditsAccountNotSender() (gas: 1076159)
+[PASS] test_workFor_sameRulesAsWork() (gas: 1171097)
+[PASS] test_workFor_unknownAccountReverts() (gas: 239358)
+Suite result: ok. 23 passed; 0 failed; 0 skipped; finished in 20.11ms (105.77ms CPU time)
+
+Ran 15 tests for test/Unit.t.sol:UnitTest
+[PASS] testFuzz_feeSplit(uint96) (runs: 256, μ: 329031, ~: 329031)
+[PASS] test_cancel_returnsEscrowToPoster() (gas: 324872)
+[PASS] test_cancel_strangerOnlyAfterDeadline_refundGoesToPoster() (gas: 253016)
+[PASS] test_cancel_workedJobReverts() (gas: 357673)
+[PASS] test_check_neverRevertsForKnownJob() (gas: 360173)
+[PASS] test_onlyBoardMayCallAdapterWork() (gas: 78513)
+[PASS] test_post_escrowsBounty() (gas: 200201)
+[PASS] test_post_rejectsSmallBountyBadDeadlineAndEoaAdapter() (gas: 166137)
+[PASS] test_work_adapterThatDoesNothingIsNotPaid() (gas: 334727)
+[PASS] test_work_afterDeadlineReverts() (gas: 254663)
+[PASS] test_work_notWorkableRevertsAndPaysNobody() (gas: 211639)
+[PASS] test_work_paysWorker98AndReserve2InSameTx() (gas: 350589)
+[PASS] test_work_reentryIsBlocked() (gas: 797519)
+[PASS] test_work_secondWorkerGetsNothing() (gas: 359139)
+[PASS] test_work_workerThatRejectsEthReverts() (gas: 471412)
+Suite result: ok. 15 passed; 0 failed; 0 skipped; finished in 20.70ms (35.43ms CPU time)
+
+Ran 26 tests for test/Fork.t.sol:ForkTest
+[PASS] test_bondSlash_paysWorkerWhenDevSells() (gas: 3691505)
+[PASS] test_bondSlash_sandwichBelowFloorRevertsAndPaysNobody() (gas: 3637955)
+[PASS] test_bondSlash_unknownBondAndZeroFloorRefused() (gas: 2478211)
+[PASS] test_dip_burnModeSendsTokensToDead() (gas: 1004046)
+[PASS] test_dip_createValidates() (gas: 123958)
+[PASS] test_dip_notWorkableUntilPriceDips() (gas: 680702)
+[PASS] test_dip_ownerCancelReturnsBudget() (gas: 627937)
+[PASS] test_dip_pumpBeforeCreateReverts() (gas: 296525)
+[PASS] test_dip_strangerCannotCancelOrWorkDirectly() (gas: 797544)
+[PASS] test_dip_workBuysOnRealCurveSendsTokensToPoster() (gas: 1090681)
+[PASS] test_pq_cancelKeyOnRealCoinJob() (gas: 1612565)
+[PASS] test_pq_realLiveCoin_workForAndWithdraw() (gas: 2998781)
+Logs:
+  withdrawPQ gas on the fork (live coin): 288032
+
+[PASS] test_pq_workForCreditsAccountAndWithdrawPQPays_realCurve() (gas: 3606583)
+[PASS] test_realCoinWithFeesWaiting_sweepJob() (gas: 589634)
+Logs:
+  real fees swept (wei): 229296523868408
 
 [PASS] test_reserve_buybackIsKeeperOnlyWithAFloor() (gas: 380668)
-[PASS] test_sweep_buybackCoinNotWorkable() (gas: 3950562)
-[PASS] test_sweep_cancelReturnsEscrow() (gas: 317049)
-[PASS] test_sweep_deadlinePassedNoWorkAnyoneRefundsPoster() (gas: 565861)
-[PASS] test_sweep_feesWaitingAfterRealTrades() (gas: 493168)
-[PASS] test_sweep_mainnetOperatorMeansNotWorkable() (gas: 607282)
-[PASS] test_sweep_noFeesRevertsAndPaysNobody() (gas: 408013)
-[PASS] test_sweep_onlyBoardCallsAdapter() (gas: 366459)
-[PASS] test_sweep_rejectsNonPonsCoin() (gas: 59688)
-[PASS] test_sweep_secondJobOnSameCoinNotWorkableUntilNewFees() (gas: 1245737)
-[PASS] test_sweep_secondWorkerGetsNothing() (gas: 741972)
-[PASS] test_sweep_workPaysWorkerAndSweepsRealCurve() (gas: 836684)
-Suite result: ok. 23 passed; 0 failed; 0 skipped; finished in 26.47s (26.81s CPU time)
+[PASS] test_sweep_buybackCoinNotWorkable() (gas: 3950594)
+[PASS] test_sweep_cancelReturnsEscrow() (gas: 319459)
+[PASS] test_sweep_deadlinePassedNoWorkAnyoneRefundsPoster() (gas: 568320)
+[PASS] test_sweep_feesWaitingAfterRealTrades() (gas: 493371)
+[PASS] test_sweep_mainnetOperatorMeansNotWorkable() (gas: 607467)
+[PASS] test_sweep_noFeesRevertsAndPaysNobody() (gas: 408264)
+[PASS] test_sweep_onlyBoardCallsAdapter() (gas: 366481)
+[PASS] test_sweep_rejectsNonPonsCoin() (gas: 59672)
+[PASS] test_sweep_secondJobOnSameCoinNotWorkableUntilNewFees() (gas: 1246204)
+[PASS] test_sweep_secondWorkerGetsNothing() (gas: 742256)
+[PASS] test_sweep_workPaysWorkerAndSweepsRealCurve() (gas: 836883)
+Suite result: ok. 26 passed; 0 failed; 0 skipped; finished in 26.47s (32.79s CPU time)
 
 ╭------------------------------------------+-----------------+--------+--------+--------+---------╮
 | src/CorveeBoard.sol:CorveeBoard Contract |                 |        |        |        |         |
 +=================================================================================================+
 | Deployment Cost                          | Deployment Size |        |        |        |         |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-|                                  1240793 |            5623 |        |        |        |         |
+|                                  2055332 |            9420 |        |        |        |         |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
 |                                          |                 |        |        |        |         |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
 | Function Name                            | Min             | Avg    | Median | Max    | # Calls |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-| cancel                                   |           31310 |  40260 |  45737 |  48118 |       7 |
+| agentOf                                  |            6820 |   6820 |   6820 |   6820 |       6 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-| check                                    |            2503 |  22807 |   8717 |  71291 |       4 |
+| cancel                                   |           31354 |  40088 |  33722 |  50347 |      11 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-| getJob                                   |           14168 |  14168 |  14168 |  14168 |       4 |
+| cancelKeyOf                              |            2492 |   2492 |   2492 |   2492 |       2 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-| jobCount                                 |            2302 |   2302 |   2302 |   2302 |       1 |
+| cancelPQ                                 |           42591 | 169111 | 195987 | 234550 |      10 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-| post                                     |           27204 | 143493 | 146352 | 146352 |     290 |
+| check                                    |            2482 |  22786 |   8696 |  71270 |       4 |
 |------------------------------------------+-----------------+--------+--------+--------+---------|
-| work                                     |           31311 | 120932 | 120010 | 276125 |     283 |
+| getJob                                   |           14235 |  14235 |  14235 |  14235 |       7 |
+|------------------------------------------+-----------------+--------+--------+--------+---------|
+| jobCount                                 |            2325 |   2325 |   2325 |   2325 |       1 |
+|------------------------------------------+-----------------+--------+--------+--------+---------|
+| post                                     |           27362 | 143389 | 146533 | 146533 |     309 |
+|------------------------------------------+-----------------+--------+--------+--------+---------|
+| postPQ                                   |           27404 | 158274 | 193078 | 193078 |      11 |
+|------------------------------------------+-----------------+--------+--------+--------+---------|
+| pqCancelDigest                           |             683 |    683 |    683 |    683 |       6 |
+|------------------------------------------+-----------------+--------+--------+--------+---------|
+| pqKeyUsed                                |            2492 |   2492 |   2492 |   2492 |       3 |
+|------------------------------------------+-----------------+--------+--------+--------+---------|
+| pqWithdrawDigest                         |             748 |    748 |    748 |    748 |      15 |
+|------------------------------------------+-----------------+--------+--------+--------+---------|
+| registerAgent                            |           21572 |  62416 |  67689 |  67689 |      17 |
+|------------------------------------------+-----------------+--------+--------+--------+---------|
+| withdrawPQ                               |           64223 | 202849 | 190679 | 271442 |      18 |
+|------------------------------------------+-----------------+--------+--------+--------+---------|
+| work                                     |           31331 | 120930 | 120049 | 276164 |     287 |
+|------------------------------------------+-----------------+--------+--------+--------+---------|
+| workFor                                  |           28936 | 122383 | 139848 | 257810 |      16 |
 ╰------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 ╭----------------------------------------+-----------------+-------+--------+-------+---------╮
@@ -163,13 +224,13 @@ Suite result: ok. 23 passed; 0 failed; 0 skipped; finished in 26.47s (26.81s CPU
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
 | Function Name                                       | Min             | Avg    | Median | Max    | # Calls |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
-| create                                              |           51295 | 116488 | 122416 | 122416 |      12 |
+| create                                              |           51295 | 117671 | 122416 | 122416 |      15 |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
-| feesWaiting                                         |           14359 |  14359 |  14359 |  14359 |       6 |
+| feesWaiting                                         |           14359 |  14359 |  14359 |  14359 |      10 |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
 | work                                                |           21541 |  21541 |  21541 |  21541 |       1 |
 |-----------------------------------------------------+-----------------+--------+--------+--------+---------|
-| workable                                            |           11189 |  41960 |  54624 |  59060 |      16 |
+| workable                                            |           11189 |  40593 |  54624 |  59060 |      20 |
 ╰-----------------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 ╭-----------------------------------------------+-----------------+--------+--------+--------+---------╮
@@ -201,11 +262,11 @@ Suite result: ok. 23 passed; 0 failed; 0 skipped; finished in 26.47s (26.81s CPU
 |----------------------------------+-----------------+-------+--------+-------+---------|
 | Function Name                    | Min             | Avg   | Median | Max   | # Calls |
 |----------------------------------+-----------------+-------+--------+-------+---------|
-| set                              |           43842 | 43842 |  43842 | 43842 |     264 |
+| set                              |           26730 | 43781 |  43842 | 43842 |     285 |
 |----------------------------------+-----------------+-------+--------+-------+---------|
 | work                             |           23640 | 23640 |  23640 | 23640 |       1 |
 |----------------------------------+-----------------+-------+--------+-------+---------|
-| workable                         |             556 |  1552 |   2546 |  2556 |     523 |
+| workable                         |             556 |  1554 |   2546 |  2556 |     554 |
 ╰----------------------------------+-----------------+-------+--------+-------+---------╯
 
 ╭----------------------------------+-----------------+-----+--------+-----+---------╮
@@ -243,7 +304,7 @@ Suite result: ok. 23 passed; 0 failed; 0 skipped; finished in 26.47s (26.81s CPU
 +========================================================================================+
 | Deployment Cost                       | Deployment Size |     |        |     |         |
 |---------------------------------------+-----------------+-----+--------+-----+---------|
-|                                140831 |             439 |     |        |     |         |
+|                                140843 |             439 |     |        |     |         |
 |---------------------------------------+-----------------+-----+--------+-----+---------|
 |                                       |                 |     |        |     |         |
 |---------------------------------------+-----------------+-----+--------+-----+---------|
@@ -253,4 +314,4 @@ Suite result: ok. 23 passed; 0 failed; 0 skipped; finished in 26.47s (26.81s CPU
 ╰---------------------------------------+-----------------+-----+--------+-----+---------╯
 
 
-Ran 2 test suites in 26.47s (26.48s CPU time): 38 tests passed, 0 failed, 0 skipped (38 total tests)
+Ran 3 test suites in 26.48s (26.51s CPU time): 64 tests passed, 0 failed, 0 skipped (64 total tests)

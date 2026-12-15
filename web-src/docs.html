@@ -47,7 +47,7 @@
       <ul>
         <li>Signature: 67 × 32 = <strong>2,144 bytes</strong>. A <code>withdrawPQ</code> call carries 2,276 bytes of calldata.</li>
         <li>Forge, execution gas: <code>registerAgent</code> 72,843; <code>workFor</code> 140,442 against 95,638 for <code>work</code> on the same test adapter; <code>withdrawPQ</code> 284,506; <code>postPQ</code> 192,349; <code>cancelPQ</code> 217,275. These come from <code>test_gas_pq</code> on <a href="/verify">verify</a>.</li>
-        <li>On the local fork, whole-transaction gas over 6 runs of the home demo: <code>registerAgent</code> about 67,700; <code>workFor</code> on a real Pons sweep 225,510 to 242,610; <code>withdrawPQ</code> 249,580 to 269,530. It varies because the chain walk depends on the message digits.</li>
+        <li>On the local fork, whole-transaction gas over 9 runs (the home demo, the API script and the CLI): <code>registerAgent</code> about 67,700; <code>workFor</code> on a real Pons sweep 225,510 to 242,622; <code>withdrawPQ</code> 249,424 to 269,530. It varies because the chain walk depends on the message digits.</li>
         <li>In the browser, building a key takes a few ms and signing takes under 10 ms on a laptop.</li>
       </ul>
       <h3>The one-time rule</h3>
