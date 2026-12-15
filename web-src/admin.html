@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head title="Admin. Corvee" desc="Launch switch for the Corvee site." page="admin"-->
+<meta name="robots" content="noindex">
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+  <section class="page-head" aria-labelledby="admin-h">
+    <img src="/art/field.webp" srcset="/art/field-960.webp 960w, /art/field.webp 1600w" sizes="100vw" alt="" width="1920" height="1080">
+    <div class="wrap">
+      <h1 id="admin-h" class="h1">Launch <em>switch</em></h1>
+    </div>
+  </section>
+  <section class="sec tight" aria-label="Admin">
+    <div class="wrap">
+      <div class="panel prose">
+        <form class="form" data-login hidden>
+          <div class="field"><label for="a-pw">Password</label><input id="a-pw" name="password" type="password" autocomplete="current-password" required></div>
+          <div><button class="btn" type="submit">Log in</button></div>
+        </form>
+        <form class="form" data-config hidden>
+          <div class="field"><label for="a-ca">Token CA</label><input id="a-ca" name="ca" autocomplete="off" spellcheck="false" placeholder="0x"></div>
+          <div class="field"><label for="a-buy">Buy URL</label><input id="a-buy" name="buyUrl" autocomplete="off" spellcheck="false" placeholder="https://"></div>
+          <div class="field"><label for="a-x">X URL</label><input id="a-x" name="x" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="a-gh">GitHub URL</label><input id="a-gh" name="github" autocomplete="off" spellcheck="false"></div>
+          <label class="toggle"><input type="checkbox" name="launched"> <span>Launched: serve web-launched/ (shows ticker, CA and buy link)</span></label>
+          <div class="sim"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button" data-logout>Log out</button></div>
+        </form>
+        <p class="msg" data-msg role="status"></p>
+        <p class="dim">Set the password once with <code>node scripts/admin-hash.mjs</code>; it writes ADMIN_HASH and SESSION_SECRET to .env.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<!--#foot-->
+</body>
+</html>

@@ -1,0 +1,122 @@
+// Home: live block + fees waiting (mainnet, read-only), the race feed and board from the fork, the try-it run, the
+// hero sky (flashes a node when a real job is worked on the fork) and the finale field.
+import { $, api, boot, h, reduced, setMsg } from "./lib/core.js";
+import { feedRows, boardRows, leaderboard, copyText, wireCopy } from "./lib/race.js";
+import { createSky } from "./lib/sky.js";
+import { createField } from "./lib/field.js";
+
+boot();
+wireCopy();
+const calm = reduced();
+const sky = $("[data-sky]") ? createSky($("[data-sky]"), { reduced: calm }) : null;
+if ($("[data-field]")) createField($("[data-field]"), { reduced: calm });
+
+$("[data-copy-cmd]")?.addEventListener("click", async () => {
+  await copyText($("[data-cmd]").textContent, null);
+  $("[data-cmd-note]").textContent = "Copied. Run it next to npm start in the repo.";
+});
+
+const fmtInt = (n) => Number(n).toLocaleString("en-US");
+const hhmm = (iso) => new Date(iso).toISOString().slice(11, 16);
+
+async function chain() {
+  try {
+    const b = await api("/api/live-block");
+    $("[data-block]").textContent = fmtInt(b.number);
+  } catch {
+    $("[data-block]").textContent = "unavailable";
+  }
+  try {
+    const w = await api("/api/waiting");
+    $("[data-fees-coins]").textContent = fmtInt(w.coinsWithFees);
+    $("[data-fees-meta]").textContent = `${w.totalFeesEth} ETH on ${fmtInt(w.coinsScanned)} curves, block ${fmtInt(w.block)}, ${hhmm(w.computedAt)} UTC`;
+  } catch (e) {
+    $("[data-fees-coins]").textContent = "?";
+    $("[data-fees-meta]").textContent = e.status === 503 ? "first scan running" : "scan unavailable";
+  }
+}
+
+let seenWon = new Set();
+let firstFeed = true;
+async function feed() {
+  try {
+    const f = await api("/api/feed");
+    $("[data-feed]").replaceChildren(...feedRows(f.feed, 4));
+    for (const e of f.feed) {
+      if (e.winner && !seenWon.has(e.jobId)) {
+        seenWon.add(e.jobId);
+        if (!firstFeed) {
+          sky?.flash();
+          $(`[data-feed] [data-job="${e.jobId}"]`)?.classList.add("flash");
+        }
+      }
+    }
+    firstFeed = false;
+  } catch (e) {
+    $("[data-feed]").replaceChildren(h("p", { class: "empty" }, e.status === 503 ? "The local fork is starting." : "The fork is not reachable."));
+  }
+}
+
+async function board() {
+  try {
+    const [j, a] = await Promise.all([api("/api/jobs"), api("/api/agents")]);
+    $("[data-board]").replaceChildren(...boardRows(j.jobs, { limit: 6 }));
+    $("[data-lb]").replaceChildren(...leaderboard(a.agents));
+    $("[data-reserve]").textContent = `Reserve on the fork right now: ${j.reserveEth} ETH from ${j.totals.worked} paid jobs.`;
+  } catch {
+    $("[data-board]").replaceChildren(h("tr", {}, h("td", { colspan: 4, class: "dim" }, "The local fork is not ready.")));
+  }
+}
+
+// ------------------------------------------------------------------ try it: post a real sweep job, watch it raced
+const rail = $("[data-rail]");
+const step = (k, text, cls = "on") => {
+  const li = rail.querySelector(`[data-k="${k}"]`);
+  li.classList.add(cls);
+  li.querySelector("[data-out]").textContent = text;
+};
+$("[data-run]")?.addEventListener("click", async (ev) => {
+  const btn = ev.currentTarget;
+  const msg = $("[data-run-msg]");
+  btn.disabled = true;
+  rail.querySelectorAll("li").forEach((li) => { li.classList.remove("on", "paid"); li.querySelector("[data-out]").textContent = ""; });
+  try {
+    setMsg(msg, "Picking a real coin with fees waiting.");
+    const c = await api("/api/choices");
+    const coin = c.sweep[0];
+    if (!coin) throw new Error("No curve coin with fees waiting on the fork right now. Try /app for the other jobs.");
+    setMsg(msg, `Posting a sweep job on $${coin.symbol}.`);
+    const r = await api("/api/jobs", { kind: "sweep", token: coin.token, bounty: 0.002, minutes: 30 });
+    step("post", `job #${r.id} on $${coin.symbol}, ${coin.feesWaitingEth} ETH of fees waiting, tx ${r.steps.at(-1).tx.slice(0, 12)}…`);
+    setMsg(msg, "Agents are racing.");
+    for (let i = 0; i < 40; i++) {
+      await new Promise((t) => setTimeout(t, 700));
+      const f = await api("/api/feed");
+      const e = f.feed.find((x) => x.jobId === r.id);
+      if (e?.attempts.length) step("race", e.attempts.map((a) => `${a.agent}: ${a.result}${a.block ? ` in block ${a.block}` : ""}`).join(". "));
+      if (e?.winner) {
+        const w = e.attempts.find((a) => a.result === "won");
+        step("paid", `${e.winner} paid ${w.payoutEth} ETH, gas ${w.gasUsed}, tx ${w.tx.slice(0, 12)}…`, "paid");
+        rail.querySelector('[data-k="paid"]').classList.add("on");
+        setMsg(msg, "Done. Real mainnet fees, swept on the fork.");
+        sky?.flash();
+        feed();
+        board();
+        return;
+      }
+    }
+    setMsg(msg, "No agent has worked it yet. See the board.", true);
+  } catch (e) {
+    setMsg(msg, e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ------------------------------------------------------------------ polling (only while the tab is visible)
+chain();
+feed();
+board();
+setInterval(() => !document.hidden && feed(), 2500);
+setInterval(() => !document.hidden && board(), 8000);
+setInterval(() => !document.hidden && chain(), 15000);

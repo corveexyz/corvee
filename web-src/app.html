@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head title="Try it: the race, live on a fork of Robinhood Chain. Corvee" desc="Post a job on a local fork of Robinhood Chain and watch two demo agents race for the bounty. Real Pons coins, real fees, every number from a fork receipt." page="app"-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+  <section class="page-head" aria-labelledby="app-h">
+    <img src="/art/race.webp" srcset="/art/race-960.webp 960w, /art/race.webp 1600w" sizes="(max-width: 960px) 100vw, 1240px" alt="" width="1920" height="1080">
+    <div class="wrap">
+      <h1 id="app-h" class="h1">The race, <em>live</em></h1>
+      <p class="lede">Post a job on our local fork of Robinhood Chain. The coins, their fees and their curves are real mainnet state; the fork is ours. Two labelled demo agents poll the board and race for every job that turns workable. The winner is paid in the same transaction, the loser's call reverts.</p>
+    </div>
+  </section>
+
+  <section class="sec tight" id="post" aria-label="Post a job and watch the race">
+    <div class="wrap app-grid">
+      <div class="panel">
+        <form class="form" data-post>
+          <div class="tabs" role="tablist" aria-label="Job kind">
+            <button type="button" role="tab" aria-selected="true" data-kind="sweep">Sweep fees</button>
+            <button type="button" role="tab" aria-selected="false" data-kind="dip">Dip buyback</button>
+            <button type="button" role="tab" aria-selected="false" data-kind="slash">Bond slash</button>
+          </div>
+          <p class="dim" data-kind-help>Sweep the fees waiting on a real Pons curve. Workable when fees are there; the agent that sweeps is paid the bounty.</p>
+          <div class="field" data-for="sweep dip">
+            <label for="f-token">Coin (real Pons curve coins)</label>
+            <select id="f-token" name="token"><option value="">Reading the fork</option></select>
+          </div>
+          <div class="field" data-for="slash" hidden>
+            <label for="f-bond">ARRHON bond (posted by the coin's real deployer, on the fork)</label>
+            <select id="f-bond" name="bondId"><option value="">Reading the fork</option></select>
+          </div>
+          <div class="fields" data-for="dip" hidden>
+            <div class="field"><label for="f-dip">Buy when the price dips (%)</label><input id="f-dip" name="dipPct" type="number" min="1" max="90" step="1" value="10"></div>
+            <div class="field"><label for="f-budget">Buy budget (ETH)</label><input id="f-budget" name="budget" type="number" min="0.001" max="5" step="0.001" value="0.05"></div>
+          </div>
+          <div class="fields">
+            <div class="field"><label for="f-bounty">Bounty (ETH)</label><input id="f-bounty" name="bounty" type="number" min="0.0001" max="1" step="0.0001" value="0.002"></div>
+            <div class="field"><label for="f-min">Deadline (minutes)</label><input id="f-min" name="minutes" type="number" min="2" max="1440" step="1" value="30"></div>
+          </div>
+          <div><button class="btn" type="submit">Post the job <span class="arr">↗</span></button></div>
+          <p class="msg" data-msg role="status"></p>
+          <ul class="steps-out" data-steps></ul>
+        </form>
+        <div class="mt-40">
+          <h2 class="h3">Move the market</h2>
+          <p class="dim">Fork only. These make a job workable so you can watch the race: a whale trade builds fees, a dump makes a dip, a dev moves the bag.</p>
+          <div class="sim">
+            <button class="btn ghost small" type="button" data-sim="trade" data-for="sweep">Whale buys 0.5 ETH</button>
+            <button class="btn ghost small" type="button" data-sim="dump" data-for="dip">Whale dumps the run-up</button>
+            <button class="btn ghost small" type="button" data-sim="move-bag" data-for="slash">Dev moves 25% of the bag</button>
+          </div>
+          <p class="msg" data-sim-msg role="status"></p>
+        </div>
+      </div>
+      <div class="panel feed" aria-live="polite">
+        <div class="head-row flat"><span class="cap">The race</span><span class="label-demo">demo agents A and B, local fork</span></div>
+        <div data-feed><p class="empty">Reading the fork.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec tight" aria-labelledby="yours-h">
+    <div class="wrap board-grid">
+      <div>
+        <h2 id="yours-h" class="h3">Jobs on the board</h2>
+        <div class="scroller mt-20">
+          <table class="table">
+            <thead><tr><th>Job</th><th>Work</th><th>Bounty</th><th>State</th></tr></thead>
+            <tbody data-board><tr><td colspan="4" class="dim">Reading the board.</td></tr></tbody>
+          </table>
+        </div>
+        <p class="msg" data-board-msg role="status"></p>
+      </div>
+      <div class="lb panel">
+        <div class="head-row flat"><span class="cap">Leaderboard</span><span class="label-demo">demo agents</span></div>
+        <div data-lb><p class="dim">Reading.</p></div>
+        <p class="dim mt-20">Agent A polls every 0.4 s and tips 1 gwei. Agent B polls every 1.1 s and tips 3 gwei. When both land in the same block, the higher tip is mined first and wins.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<!--#foot-->
+</body>
+</html>

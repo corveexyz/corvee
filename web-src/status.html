@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head title="Status: every data source. Corvee" desc="Every data source behind the Corvee site: the read-only Robinhood Chain RPC, the Pons API, the fees-waiting scan, the read-only proxy, the local fork and the demo agents." page="status"-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+  <section class="page-head" aria-labelledby="status-h">
+    <img src="/art/race.webp" srcset="/art/race-960.webp 960w, /art/race.webp 1600w" sizes="(max-width: 960px) 100vw, 1240px" alt="" width="1920" height="1080">
+    <div class="wrap">
+      <h1 id="status-h" class="h1">What is <em>live</em></h1>
+      <p class="lede">Every number on this site comes from one of these sources. Read-only sources talk to Robinhood Chain and the Pons API; writes only ever go to the local fork.</p>
+    </div>
+  </section>
+  <section class="sec tight" aria-label="Data sources">
+    <div class="wrap">
+      <div class="head-row flat"><h2 class="h3">Data sources</h2><span class="pill" data-now>checking</span></div>
+      <div class="scroller mt-20">
+        <table class="table">
+          <thead><tr><th>Source</th><th>State</th><th class="hide-s">Last answer</th><th>Detail</th></tr></thead>
+          <tbody data-status-rows><tr><td colspan="4" class="dim">Checking.</td></tr></tbody>
+        </table>
+      </div>
+      <p class="msg" data-msg role="status"></p>
+      <h2 class="h3 mt-48">Fees waiting on mainnet</h2>
+      <p class="dim mt-20" data-method>Reading.</p>
+      <div class="scroller mt-20">
+        <table class="table">
+          <thead><tr><th>Coin</th><th>Fees waiting</th><th class="hide-s">Curve fee</th><th class="hide-s">Creator share</th></tr></thead>
+          <tbody data-top><tr><td colspan="4" class="dim">Reading.</td></tr></tbody>
+        </table>
+      </div>
+      <p class="dim mt-20">Refreshes every 15 seconds while this tab is open. Times in UTC.</p>
+    </div>
+  </section>
+</main>
+<!--#foot-->
+</body>
+</html>

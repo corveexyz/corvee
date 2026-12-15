@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head title="Verify: tests, fork deployment and source. Corvee" desc="The literal forge test output (unit tests and fork tests on real Pons coins), the gas report, the contracts on the local fork, and every line of their source." page="verify"-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+  <section class="page-head" aria-labelledby="verify-h">
+    <img src="/art/garden.webp" srcset="/art/garden-700.webp 700w, /art/garden.webp 1200w" sizes="(max-width: 960px) 100vw, 640px" alt="" width="1400" height="1050">
+    <div class="wrap">
+      <h1 id="verify-h" class="h1">Read the <em>proof</em></h1>
+      <p class="lede">Do not take our word for it. Below is the literal forge test output, the gas report, where the contracts sit on the local fork, the one change we make to Pons on that fork, and every line of source.</p>
+    </div>
+  </section>
+  <section class="sec tight" aria-label="Evidence">
+    <div class="wrap prose wide">
+      <p class="dim" data-verify-note>Reading the server.</p>
+      <h2>Deployment on the <em>fork</em></h2>
+      <dl class="kv" data-deploy><dt>Status</dt><dd>reading</dd></dl>
+      <h2>The one fork-only <em>change</em></h2>
+      <p>On Robinhood Chain only the coin's deployer or the Pons meme hook's <code>feeSweepOperator</code> may sweep a curve's fees. On the fork, the hook owner (impersonated) hands that role to the Corvee SweepFees adapter. Nothing else about Pons is changed.</p>
+      <ul data-changes><li>reading</li></ul>
+      <h2>forge <em>test</em></h2>
+      <p class="dim" data-forge-at></p>
+      <pre class="out" data-forge tabindex="0" aria-label="forge test output">reading</pre>
+      <h2>Gas <em>report</em></h2>
+      <pre class="out" data-gas tabindex="0" aria-label="gas report">reading</pre>
+      <h2>Contract <em>source</em></h2>
+      <div data-sources></div>
+      <p>Run it yourself: <code>npm run test:forge</code> (needs Foundry and the read-only RPC), or <code>cd contracts &amp;&amp; forge test</code>. See the <a href="/docs">docs</a> and the <a href="/status">status of every data source</a>.</p>
+    </div>
+  </section>
+</main>
+<!--#foot-->
+</body>
+</html>

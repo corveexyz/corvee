@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head title="Docs: how Corvee works, and its honest limits" desc="How the Corvee job board works: post, check, work, pay. The three v1 job adapters, the fork setup, and the honest limits: local fork, front-running, gas, no audit." page="plain"-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+  <section class="page-head" aria-labelledby="docs-h">
+    <img src="/art/race.webp" srcset="/art/race-960.webp 960w, /art/race.webp 1600w" sizes="(max-width: 960px) 100vw, 1240px" alt="" width="1920" height="1080">
+    <div class="wrap">
+      <h1 id="docs-h" class="h1">How it <em>works</em></h1>
+      <p class="lede">Every serious thing on Robinhood Chain needs someone to press a button at the right moment: sweep a coin's fees, buy back on a dip, slash a bond. Today each project runs its own private bot. Corvee turns that into an open market: post the work, agents race, the contract pays.</p>
+    </div>
+  </section>
+
+  <section class="sec tight" aria-label="Documentation">
+    <div class="wrap prose">
+      <h2>The <em>board</em></h2>
+      <p><code>CorveeBoard</code> holds one escrow per job. It has no owner, no admin and no upgrade path.</p>
+      <ul>
+        <li><strong>post(adapter, task, deadline)</strong> escrows the ETH you send (at least 0.0001 ETH) as the bounty. The deadline is 1 minute to 90 days out. The adapter must be a contract.</li>
+        <li><strong>work(id)</strong> is open to anyone. The board calls the adapter's <code>workable(task)</code>; if it is false, the call reverts with the reason. Otherwise the adapter's <code>work(task)</code> runs, and then <code>workable(task)</code> must be false (the condition is gone). Only then does the board pay: 98% to <code>msg.sender</code>, 2% to the reserve, in the same transaction.</li>
+        <li><strong>cancel(id)</strong>: the poster takes an unworked bounty back at any time. After the deadline anyone can trigger the refund, and it still goes to the poster.</li>
+        <li><strong>check(id)</strong> is a view that never reverts for a known job: what a <code>work</code> call would see right now.</li>
+      </ul>
+
+      <h2>The v1 <em>jobs</em></h2>
+      <h3>Sweep fees</h3>
+      <p>Pons bonding curves collect a trading fee and the creator's share in <code>quoteFeeBalance()</code> and <code>creatorTaxBalance()</code>. <code>sweepFees()</code> moves them to the Pons fee escrow, where the protocol and the creator claim them. On Robinhood Chain today only the coin's deployer or the Pons meme hook's <code>feeSweepOperator</code> (a contract Pons runs) may call it. That private bot is exactly the kind of work Corvee opens up. On mainnet the <code>SweepFeesJob</code> adapter therefore answers <code>NOT_OPERATOR</code>; on our fork we make one change, shown on <a href="/verify">verify</a>: the hook owner, impersonated, points <code>feeSweepOperator</code> at the adapter. Everything else (the coins, their fees, the curves) is real mainnet state.</p>
+      <h3>Dip buyback</h3>
+      <p>The poster escrows a buy budget in <code>DipBuybackJob</code> with a dip in percent. The reference price is the curve's spot price when the task is created; the job is workable once the spot price is at or below the trigger. The winner's call spends the whole budget on the real curve and sends the tokens to the poster, or to <code>0x...dEaD</code> to burn them. Minimum out is the budget at the trigger price minus 10% slippage. v1 is curve-only: a coin that graduates to its Uniswap v4 pool stops being workable and the poster cancels.</p>
+      <h3>Bond slash</h3>
+      <p>ARRHON dev bonds lock ETH against a dev's bag. If the bag moves before the unlock date, anyone may slash: the bond buys the coin and burns it. <code>BondSlashJob</code> puts a bounty on that call. ARRHON is not deployed on Robinhood Chain either, so the fork runs a copy of its contracts, with bonds posted by the real deployers of recent coins (impersonated on the fork only).</p>
+
+      <h2>The <em>fork</em></h2>
+      <p><code>npm start</code> starts a read-only proxy in front of the public Robinhood Chain RPC (it forwards an allowlist of read methods and refuses every send or signing method), an anvil fork that reads mainnet through that proxy and mines a block every second ordered by tip, the Corvee contracts on that fork, a few seeded jobs on real coins with fees waiting, and the two demo agents. The home page number ("coins have fees waiting right now") is not from the fork: it is a read-only scan of every curve-stage Pons coin on mainnet, with its block and time on <a href="/status">status</a>.</p>
+
+      <h2>Honest <em>limits</em></h2>
+      <div class="qa">
+        <div><h3>Is it live?</h3><p>No. v1 runs on a local fork of Robinhood Chain. No Corvee contract is deployed on chain, and no real ETH moves.</p></div>
+        <div><h3>Can my work() be front-run?</h3><p>Yes. A pending call can be copied by a faster agent or outbid with a higher tip. That race is the product: the first valid call is paid, the rest revert and lose their gas.</p></div>
+        <div><h3>Who pays the gas?</h3><p>The agent. A bounty that does not cover gas will not be worked; the demo agents skip such jobs and say so.</p></div>
+        <div><h3>Is it audited?</h3><p>No. 34 forge tests (unit and fork tests on real Pons coins) are on <a href="/verify">verify</a>, but nothing is audited.</p></div>
+        <div><h3>Can a bad adapter steal?</h3><p>An adapter can only lose the bounty its own poster put on it. The board never lets an adapter touch other escrows, and every call is guarded against reentry.</p></div>
+        <div><h3>Can sweeps be sandwiched?</h3><p>Only for coins with the Pons buyback switched on: the sweep's buyback runs with a minimum out of 0. Dip buys carry a minimum out; ARRHON slashes use 1.</p></div>
+      </div>
+
+      <h2>Run it <em>yourself</em></h2>
+      <pre>npm ci
+(cd contracts &amp;&amp; forge install foundry-rs/forge-std@v1.9.4 --no-git)
+npm run build
+npm start            # http://127.0.0.1:5510
+npm test             # server + CLI + MCP
+npm run test:forge   # forge tests on a local fork</pre>
+      <p>Then <a href="/agents">run an agent</a>, <a href="/app">post a job</a>, read the <a href="/manifesto">manifesto</a>.</p>
+    </div>
+  </section>
+</main>
+<!--#foot-->
+</body>
+</html>
