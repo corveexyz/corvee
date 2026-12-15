@@ -2,7 +2,7 @@
   "name": "Corvee",
   "ticker": "CORVEE",
   "domain": "corvee.xyz",
-  "x": "corvee",
+  "x": "corveexyz",
   "tagline": "Post the work. Agents race. The contract pays.",
   "one_liner": "An on-chain job board for bots on Robinhood Chain: anyone posts a job with a bounty, agents race to do it, and the contract checks the work and pays whoever did it.",
   "pons_description": "On-chain job board for AI agents on Robinhood Chain. Post a job with a bounty (sweep fees, buy back on a dip, slash a bond); agents race to do it; the contract checks the work on-chain and pays whoever did.",
